@@ -1,12 +1,13 @@
-# Data Eksternal (`data/external/`)
+# Pembanding asli UTS A15
 
-Proyek **IF2116-ML-Project-A15** tidak menggunakan dataset eksternal tambahan selain **Super SMS Dataset** (`data/raw/super_sms_dataset.csv`).
+Ketiga berkas berasal dari [commit UTS 82140d9](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan/tree/82140d9be62bc1b7c1f44ba8377bb7978d169b07/hasil). Model dipakai bersama kosakata dan bobot yang telah dilatih. Tidak ada fit ulang pada UTS.
 
-Direktori ini dipertahankan sesuai struktur repositori baku mata kuliah dan menyimpan catatan referensi numerik historis dari **UTS Milestone 1** (`UTS-IF-A-Pagi-A15-Spam-Pesan-main/hasil/evaluasi/hasil_validasi.csv`):
+| Berkas lokal | Sumber | Fungsi |
+| --- | --- | --- |
+| `logistic_regression_kata.joblib` | [hasil/model](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan/tree/82140d9be62bc1b7c1f44ba8377bb7978d169b07/hasil/model) | Logistic Regression dengan TF-IDF kata |
+| `svm_kata_karakter.joblib` | [hasil/model](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan/tree/82140d9be62bc1b7c1f44ba8377bb7978d169b07/hasil/model) | Linear SVM dengan TF-IDF kata dan karakter |
+| `prediksi_validasi.csv` | [hasil/evaluasi](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan/tree/82140d9be62bc1b7c1f44ba8377bb7978d169b07/hasil/evaluasi) | Membuktikan kembali ID, teks, label dan dua kolom prediksi |
 
-| Model (UTS Milestone 1) | CV Macro-F1 (mean ± std) | Val Macro-F1 | Val Accuracy | Precision Spam | Recall Spam | FP Rate Ham | Detik Fit |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Logistic Regression (TF-IDF kata 1–2) | 0,9820 ± 0,0013 | 0,9798 | 0,9808 | 0,9861 | 0,9647 | 0,0088 | 1,88 |
-| Linear SVM (TF-IDF kata 1–2 + karakter 3–5) | 0,9909 ± 0,0014 | 0,9897 | 0,9902 | 0,9925 | 0,9823 | 0,0048 | 9,82 |
+[src/models.py](../../src/models.py) memeriksa SHA-256 sebelum pemuatan. Gunakan hanya artefak tepercaya karena joblib dapat menjalankan kode saat dibaca. Versi scikit-learn dipertahankan sama dengan [lingkungan UTS](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan/tree/82140d9be62bc1b7c1f44ba8377bb7978d169b07/requirements.txt).
 
-*Catatan: Kedua model di atas tidak dipakai sebagai kandidat final UAS, melainkan dicatat sebagai referensi perbandingan historis M1.*
+UTS melaporkan validasi. Pengujian berpasangan dan skor test untuk model UTS dihitung selama proyek UAS. Contoh kecil percobaan awal tersedia di [prediksi sendiri](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan/tree/82140d9be62bc1b7c1f44ba8377bb7978d169b07/hasil/prediksi_sendiri).

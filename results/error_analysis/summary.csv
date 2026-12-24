@@ -1,0 +1,7 @@
+level,error,total,baru
+clean,FN,54,0
+clean,FP,31,0
+light,FN,54,0
+light,FP,31,0
+medium,FN,54,0
+medium,FP,31,0

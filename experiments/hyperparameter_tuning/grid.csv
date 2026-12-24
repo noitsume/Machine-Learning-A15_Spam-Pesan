@@ -1,0 +1,5 @@
+model,trial,params,macro_f1
+ComplementNB,1,"{""alpha"": 0.1}",0.9751850137695461
+ComplementNB,0,"{""alpha"": 1.0}",0.9734836707574063
+LightGBM,1,"{""num_leaves"": 31}",0.9860461462083449
+LightGBM,0,"{""num_leaves"": 15}",0.983512493478822

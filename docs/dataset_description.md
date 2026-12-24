@@ -1,27 +1,28 @@
-# Dataset Description — Super SMS Dataset
+# A15 · Dari 67.010 baris ke 66.288 SMS
 
-## 1. Identitas & Sumber Data
-- **Nama dataset:** Super SMS Dataset
-- **Peneliti & publikasi:** Salman, M., Ikram, M., & Kaafar, M. A. (2024). *Investigating Evasive Techniques in SMS Spam Filtering: A Comparative Analysis of Machine Learning Models*. **IEEE Access**, 12, 24306–24324. DOI: [`10.1109/ACCESS.2024.3364671`](https://doi.org/10.1109/ACCESS.2024.3364671).
-- **Repository sumber:** [`smspamresearch/spstudy`](https://github.com/smspamresearch/spstudy), berkas `Data/super_sms_dataset.csv` pada commit `a0889f3`.
-- **SHA-256 arsip lokal (`data/raw/super_sms_dataset.csv`):**
-  `ba825b468b59fb229cc56c15a6c2d14d593a88051d54ea2f402166bf2ab894d3`
+[Super SMS Dataset](https://github.com/smspamresearch/spstudy) dibaca dari `super_sms_dataset.csv` dalam cp1252. Kolom `SMSes` berisi pesan, `Labels` memakai 0 untuk ham dan 1 untuk spam. ID adalah posisi baris data mulai dari nol.
 
-## 2. Karakteristik Dasar
-- **Jumlah baris mentah:** `67.010` baris (`40.830` Ham, `26.178` Spam, `2` baris label kosong/tidak valid).
-- **Kolom mentah:**
-  - `SMSes` (`string`, dibaca dengan encoding `cp1252`): isi teks SMS.
-  - `Labels` (`string` → `int`): `0 = Ham` (SMS biasa), `1 = Spam`.
-- **Unit observasi:** satu pesan SMS.
+1. Normalisasi Unicode NFKC dan rapikan spasi. Pertahankan angka, kapital dan tanda baca. Periksa konflik label pada teks yang sama setelah casefold.
+2. [Audit pembersihan](../data/processed/baris_dikeluarkan.csv) berisi 116 baris dengan satu alasan akhir per baris. Ada 95 duplikat, 19 masalah decoding, 1 teks kosong dan 1 label tidak valid. Kondisi dapat tumpang tindih.
+3. Ikuti pembagian awal UTS, samakan URL dan surel, lalu buang angka serta karakter di luar a–z untuk membentuk kunci pola. Jika pola lintas bagian, dahulukan test, kemudian validasi, lalu train. [Karantina](../data/processed/pola_lintas_split_dikeluarkan.csv) mengeluarkan 606 baris. Kunci yang berbeda masih mungkin mewakili pesan dengan maksud serupa.
+4. Pastikan ID, teks hasil casefold dan kunci pola tidak bocor antarbagian. Hash [manifest](../data/processed/pembagian_data.csv) sama dengan UTS. Fold CV memakai kelompok ini juga.
 
-## 3. Pembersihan Data & Pembagian Anti-Leakage
-Pembersihan awal menggunakan `bersihkan()` (normalisasi Unicode NFKC + merapikan spasi, tetap mempertahankan angka dan tanda baca) mengeluarkan `116` baris bermasalah (label tidak valid, teks kosong, karakter rusak decoding, label bertentangan, dan duplikat teks normalisasi).
+**Tabel 1. Pembagian final yang dipakai oleh kedua proyek**
 
-Selanjutnya, `kunci_kelompok()` menyeragamkan URL/email dan menghapus angka/tanda baca untuk mendeteksi template pesan berulang. Sebanyak `606` baris yang polanya muncul lintas split dikarantina agar tidak ada kebocoran pola antara `train`, `validation`, dan `test`.
+| Bagian | Ham | Spam | Total | Peran |
+| --- | ---: | ---: | ---: | --- |
+| Train | 28.181 | 18.120 | 46.301 | EDA, pemrosesan fitur, CV dan pelatihan |
+| Validasi | 6.049 | 3.906 | 9.955 | Audit UTS, ablation dan seleksi UAS |
+| Test | 6.187 | 3.845 | 10.032 | Evaluasi ulang tiga pipeline setelah seleksi |
 
-| Split | Jumlah SMS | Ham (`0`) | Spam (`1`) | Proporsi Spam | Peran dalam Eksperimen |
-| :--- | ---: | ---: | ---: | ---: | :--- |
-| `train` | `46.301` | `28.181` | `18.120` | `39,14%` | EDA, 3-fold `StratifiedGroupKFold`, pelatihan, feature selection, tuning Optuna, kalibrasi OOF |
-| `validation` | `9.955` | `6.049` | `3.906` | `39,24%` | Perbandingan kandidat, ablation, stress-test evasion, evaluasi kalibrasi, pemilihan threshold & model final |
-| `test` | `10.032` | `6.187` | `3.845` | `38,33%` | **Disisihkan ketat** — hanya dievaluasi **1 kali** di `notebooks/09_final_model_evaluation.ipynb` |
-| **Total bersih** | **`66.288`** | **`40.417`** | **`25.871`** | **`39,03%`** | Identik 100% dengan UTS Milestone 1 |
+**Gambar 1. Distribusi kelas dan panjang SMS latih**
+
+![Jumlah ham dan spam serta histogram panjang SMS](../results/figures/01_eda.png)
+
+SMS spam di train rata-rata memuat 142,34 karakter dan 2,64 digit. Ham rata-rata memuat 65,62 karakter dan 0,30 digit. Itulah alasan menguji ciri gaya di samping TF-IDF. Sepuluh ciri mencakup panjang karakter, jumlah kata, rasio huruf kapital terhadap huruf, jumlah dan rasio digit terhadap karakter, jumlah token campuran, indikator URL, indikator mata uang atau persen, jumlah tanda seru dan jumlah tanda tanya. [Statistik tiap ciri](../results/tables/02_eda_train.csv).
+
+## Cara membuat tantangan ejaan
+
+Dua versi dibuat langsung dari setiap SMS asli. Samaran ringan menargetkan o/i/e/a/s menjadi 0/1/3/4/5. Setiap kata alfabetis minimal empat huruf dengan huruf sasaran berpeluang 30% dipilih untuk satu penggantian. Samaran sedang menambahkan t menjadi 7, menaikkan peluang ke 60% dan mengganti satu atau dua huruf jika tersedia. Jika undian kosong, pilih satu kata yang memenuhi syarat. Pesan tanpa kata sasaran tetap dihitung. Pada test sedang, 9.941 SMS berubah, termasuk seluruh 3.845 spam. Sebanyak 91 ham tetap sama.
+
+Normalisasi mencoba membalik pemetaan pada token campuran dengan minimal dua huruf, minimal 40% huruf dan semua digit dikenali. Angka murni, waktu, URL, surel, ordinal dan satuan umum dilindungi. Kode campuran masih bisa salah dibaca. Generator dan normalisasi berbagi pemetaan sehingga hasil hanya mendukung ketahanan terhadap skenario ini. Spam dunia nyata, bahasa lain, sisipan simbol dan perubahan makna perlu pengujian lain.

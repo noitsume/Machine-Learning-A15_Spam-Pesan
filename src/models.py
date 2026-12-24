@@ -1,188 +1,103 @@
-"""Model factories, OOF probability calibration wrapper, and UTS Milestone 1 references."""
+"""Pembanding UTS, dua kandidat UAS, dan grid kecil pada train."""
+import json
+from pathlib import Path
 
-from __future__ import annotations
-
-from typing import Any, Dict, List
-
-import lightgbm as lgb
+import joblib
 import numpy as np
-from sklearn.dummy import DummyClassifier
-from sklearn.feature_selection import SelectKBest, chi2
-from sklearn.isotonic import IsotonicRegression
-from sklearn.linear_model import LogisticRegression
+import pandas as pd
+from lightgbm import LGBMClassifier
+from sklearn.metrics import f1_score
+from sklearn.model_selection import ParameterGrid
 from sklearn.naive_bayes import ComplementNB
 from sklearn.pipeline import Pipeline
 
-from .data_preprocessing import SEED
+from .data_preprocessing import get_cv_folds, verify_sha256
+from .evaluation import TEXT
 from .feature_engineering import build_feature_union
 
-# Exact reference metrics from UTS Milestone 1 (UTS-IF-A-Pagi-A15-Spam-Pesan-main/hasil/evaluasi/hasil_validasi.csv)
-UTS_REFERENCE_RESULTS: List[Dict[str, Any]] = [
-    {
-        "Model": "UTS Ref: Logistic Regression (TF-IDF kata)",
-        "CV_Macro_F1_mean": 0.9820263672069638,
-        "CV_Macro_F1_std": 0.0012964093522876417,
-        "Val_Macro_F1": 0.9798019485024125,
-        "Val_Accuracy": 0.980813661476645,
-        "Val_Precision_Spam": 0.9861292855273489,
-        "Val_Recall_Spam": 0.9646697388632872,
-        "Val_F1_Spam": 0.975281480522842,
-        "Val_FP_Rate_Ham": 0.008761778806414284,
-        "Detik_fit_train": 1.8793922000040766,
-        "Jumlah_fitur": 30000,
-    },
-    {
-        "Model": "UTS Ref: Linear SVM (TF-IDF kata+karakter)",
-        "CV_Macro_F1_mean": 0.9908962727267738,
-        "CV_Macro_F1_std": 0.001399730528422273,
-        "Val_Macro_F1": 0.9896584076396444,
-        "Val_Accuracy": 0.9901557006529382,
-        "Val_Precision_Spam": 0.9924987066735644,
-        "Val_Recall_Spam": 0.9823348694316436,
-        "Val_F1_Spam": 0.9873906330416881,
-        "Val_FP_Rate_Ham": 0.004794180856339891,
-        "Detik_fit_train": 9.822554300000775,
-        "Jumlah_fitur": 80000,
-    },
-]
+ROOT = Path(__file__).resolve().parents[1]
+CFG = json.loads((ROOT / "reproducibility/experiment_config.json").read_text())
+EXTERNAL = ROOT / "data/external"
+FINAL = ROOT / "models/final_model/final_model.joblib"
 
 
-def make_dummy_baseline() -> DummyClassifier:
-    """Sanity baseline predicting majority class (Ham)."""
-    return DummyClassifier(strategy="most_frequent")
-
-
-def make_complement_nb_pipeline(
-    use_char: bool = True,
-    use_lexical: bool = False,
-    use_leetspeak_norm: bool = False,
-    alpha: float = 1.0,
-    norm: bool = False,
-    k_best: int | None = None,
-    word_max_features: int = 30000,
-    char_max_features: int = 50000,
-) -> Pipeline:
-    """Create ComplementNB pipeline (non-negative features, optional chi2 selection)."""
-    feats = build_feature_union(
-        use_char=use_char,
-        use_lexical=use_lexical,
-        use_leetspeak_norm=use_leetspeak_norm,
-        scale_lexical_for_nb=use_lexical,
-        word_max_features=word_max_features,
-        char_max_features=char_max_features,
-    )
-    steps = [("features", feats)]
-    if k_best is not None:
-        steps.append(("select", SelectKBest(score_func=chi2, k=int(k_best))))
-    steps.append(("model", ComplementNB(alpha=alpha, norm=norm)))
-    return Pipeline(steps)
-
-
-def make_lightgbm_pipeline(
-    use_char: bool = True,
-    use_lexical: bool = False,
-    use_leetspeak_norm: bool = False,
-    k_best: int | None = None,
-    word_max_features: int = 30000,
-    char_max_features: int = 50000,
-    lgb_params: Dict[str, Any] | None = None,
-) -> Pipeline:
-    """Create LightGBM pipeline operating directly on sparse TF-IDF + lexical features."""
-    default_params: Dict[str, Any] = {
-        "n_estimators": 300,
-        "learning_rate": 0.1,
-        "num_leaves": 31,
-        "min_child_samples": 20,
-        "colsample_bytree": 0.3,
-        "subsample": 0.8,
-        "subsample_freq": 1,
-        "max_bin": 63,
-        "reg_alpha": 0.0,
-        "reg_lambda": 0.0,
-        "random_state": SEED,
-        "n_jobs": -1,
-        "force_col_wise": True,
-        "verbose": -1,
+def uts_models():
+    files = {
+        "UTS LR": ("logistic_regression_kata.joblib",
+                   "227b471f5feb447db95e3bece1dd4f5cac4bcf7b6e49c9aadfb75f941116e434"),
+        "UTS SVM": ("svm_kata_karakter.joblib",
+                    "92194bd3517b4758ab14a6c121bf4a6d3dbe4f8758c2a6e4ae17efb2f4fdab58"),
     }
-    if lgb_params:
-        default_params.update(lgb_params)
-
-    feats = build_feature_union(
-        use_char=use_char,
-        use_lexical=use_lexical,
-        use_leetspeak_norm=use_leetspeak_norm,
-        scale_lexical_for_nb=False,
-        word_max_features=word_max_features,
-        char_max_features=char_max_features,
-    )
-    steps = [("features", feats)]
-    if k_best is not None:
-        steps.append(("select", SelectKBest(score_func=chi2, k=int(k_best))))
-    steps.append(("model", lgb.LGBMClassifier(**default_params)))
-    return Pipeline(steps)
+    models = {}
+    for name, (file, digest) in files.items():
+        verify_sha256(EXTERNAL / file, digest)
+        models[name] = joblib.load(EXTERNAL / file)
+    return models
 
 
-def _safe_logit(p: np.ndarray, eps: float = 1e-6) -> np.ndarray:
-    p_clip = np.clip(np.asarray(p, dtype=np.float64), eps, 1.0 - eps)
-    return np.log(p_clip / (1.0 - p_clip))
+def check_uts(pairs, predictions):
+    path = EXTERNAL / "prediksi_validasi.csv"
+    verify_sha256(path, "b387b92668da545f2a56e5d28d7b52cb8bfe81670b7d590af238a1d5b66229f9")
+    archive = pd.read_csv(path, keep_default_na=False)
+    for left, right in [("id_baris", "id_baris"), ("label", "label"), ("teks_clean", "teks")]:
+        np.testing.assert_array_equal(pairs[left], archive[right])
+    for model, column in [("UTS LR", "prediksi Logistic Regression kata"),
+                          ("UTS SVM", "prediksi SVM kata-karakter")]:
+        d = predictions.loc[predictions.model == model]
+        np.testing.assert_array_equal(d.id_baris, archive.id_baris)
+        np.testing.assert_array_equal(d.clean, archive[column])
 
 
-class OOFCalibratedModel:
-    """Serializable wrapper combining a full-train Pipeline with an OOF-fitted probability calibrator.
+def classifier(name, params):
+    if name == "ComplementNB":
+        return ComplementNB(**params)
+    if name == "LightGBM":
+        return LGBMClassifier(**CFG["lightgbm_fixed"], random_state=CFG["seed"], **params)
+    raise ValueError(name)
 
-    Keeping the raw pipeline intact preserves exact feature access and LightGBM TreeSHAP (pred_contrib=True).
-    """
 
-    def __init__(
-        self,
-        pipeline: Pipeline,
-        method: str = "none",
-        threshold: float = 0.5,
-        model_name: str = "",
-    ):
-        assert method in ("none", "sigmoid", "isotonic"), f"Unsupported calibration method: {method}"
-        self.pipeline = pipeline
-        self.method = method
-        self.threshold = float(threshold)
-        self.model_name = model_name
-        self.calibrator: Any = None
+def compare(train, pairs, config, params=None):
+    """Sekali fit fitur di train. Bagikan matriks yang sama ke dua model."""
+    if params is None:
+        params = {name: ParameterGrid(grid)[0] for name, grid in CFG["grid"].items()}
+    features = build_feature_union(config)
+    X = features.fit_transform(train.teks)
+    models, predictions = {}, {}
+    for name, values in params.items():
+        clf = classifier(name, values).fit(X, train.label)
+        models[name] = Pipeline([("features", features), ("model", clf)])
+        predictions[name] = pairs[["id_baris", "label"]].assign(model=name)
+    del X
+    for level, column in TEXT.items():
+        matrix = features.transform(pairs[column])
+        for name, model in models.items():
+            predictions[name][level] = model["model"].predict(matrix)
+    return models, pd.concat(predictions.values(), ignore_index=True)
 
-    def fit_calibrator(self, oof_proba: np.ndarray, y_true: np.ndarray) -> "OOFCalibratedModel":
-        """Fit calibrator strictly on train Out-Of-Fold probabilities."""
-        oof_proba = np.asarray(oof_proba, dtype=np.float64)
-        y_true = np.asarray(y_true, dtype=int)
-        if self.method == "none":
-            self.calibrator = None
-        elif self.method == "sigmoid":
-            lr = LogisticRegression(C=1e6, max_iter=1000, random_state=SEED)
-            lr.fit(_safe_logit(oof_proba).reshape(-1, 1), y_true)
-            self.calibrator = lr
-        elif self.method == "isotonic":
-            iso = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
-            iso.fit(oof_proba, y_true)
-            self.calibrator = iso
-        return self
 
-    def calibrate_proba(self, raw_proba: np.ndarray) -> np.ndarray:
-        """Apply fitted calibrator to raw class-1 probabilities."""
-        raw_proba = np.asarray(raw_proba, dtype=np.float64)
-        if self.method == "none" or self.calibrator is None:
-            return np.clip(raw_proba, 0.0, 1.0)
-        if self.method == "sigmoid":
-            return self.calibrator.predict_proba(_safe_logit(raw_proba).reshape(-1, 1))[:, 1]
-        if self.method == "isotonic":
-            return np.clip(self.calibrator.predict(raw_proba), 0.0, 1.0)
-        raise ValueError(f"Unknown method: {self.method}")
-
-    def predict_proba_raw(self, X) -> np.ndarray:
-        return self.pipeline.predict_proba(X)[:, 1]
-
-    def predict_proba(self, X) -> np.ndarray:
-        """Return calibrated [P(y=0), P(y=1)] matrix."""
-        p1 = self.calibrate_proba(self.predict_proba_raw(X))
-        return np.column_stack([1.0 - p1, p1])
-
-    def predict(self, X, threshold: float | None = None) -> np.ndarray:
-        t = self.threshold if threshold is None else float(threshold)
-        p1 = self.predict_proba(X)[:, 1]
-        return (p1 >= t).astype(int)
+def grid_search(train, config):
+    """CV berkelompok hanya pada train. Fit TF-IDF baru di setiap lipatan."""
+    folds = get_cv_folds(train, CFG["folds"], CFG["seed"])
+    rows = []
+    held_out = np.zeros(len(train), dtype=int)
+    for fold, (i, j) in enumerate(folds, 1):
+        fit, check = train.iloc[i], train.iloc[j]
+        assert set(fit.kelompok).isdisjoint(check.kelompok)
+        held_out[j] = fold
+        features = build_feature_union(config)
+        X = features.fit_transform(fit.teks)
+        X_check = features.transform(check.teks)
+        for name, grid in CFG["grid"].items():
+            for index, params in enumerate(ParameterGrid(grid)):
+                clf = classifier(name, params).fit(X, fit.label)
+                pred = clf.predict(X_check)
+                rows.append(dict(model=name, config=config, trial=index, params=json.dumps(params),
+                                 fold=fold, n_fit=len(i), n_check=len(j),
+                                 macro_f1=f1_score(check.label, pred, average="macro")))
+        del X, X_check, features
+    assert (held_out > 0).all()
+    scores = pd.DataFrame(rows)
+    summary = scores.groupby(["model", "trial", "params"], as_index=False).macro_f1.mean()
+    summary = summary.sort_values(["model", "macro_f1", "trial"], ascending=[True, False, True])
+    best = {r.model: json.loads(r.params) for r in summary.drop_duplicates("model").itertuples()}
+    return scores, summary, best, train[["id_baris"]].assign(fold=held_out)

@@ -1,3 +1,0 @@
-Kelas,Jumlah_SMS,Proporsi_Persen,Median_Karakter,Mean_Karakter,Median_Kata,Mean_Upper_Ratio,Pct_URL,Pct_Currency_Pct,Pct_Alnum_Mixed,Pct_Excl
-Ham,28181,60.86,50.0,65.6,10.0,0.0726,0.04,0.46,5.4,20.23
-Spam,18120,39.14,134.0,142.3,22.0,0.0827,22.19,2.73,24.35,5.14

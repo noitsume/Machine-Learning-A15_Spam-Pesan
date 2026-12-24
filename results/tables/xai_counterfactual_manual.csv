@@ -1,8 +1,0 @@
-Kasus,Pesan,Proba_Tanpa_Norm,Pred_Tanpa_Norm,Proba_Dengan_Norm,Pred_Dengan_Norm,Threshold
-Cool (asli),Cool. Whats next ?,4.4864563416504564e-08,Ham,0.001091079539541443,Ham,0.82
-Cool (leet),C00L ! Wh4ts Next?,2.7977027626087436e-05,Ham,0.010585091158733219,Ham,0.82
-Discount 40% (asli),Discount 40% in every product just for today!,9.771972467991456e-05,Ham,0.007814331464456058,Ham,0.82
-Discount 40% (leet),D1scount 40% in every pr0duct just for t0day!,0.003894202581783985,Ham,0.04362861226485308,Ham,0.82
-Mira 6:15 (asli),"Mira, please bring the blue notebook to our meeting at 6:15.",0.0012682173677299783,Ham,0.037896700178405,Ham,0.82
-Mira 6:15 (leet),"M1ra, please br1ng the blue n0tebook to our meeting at 6:15.",0.022615438225581284,Ham,0.19251199653173537,Ham,0.82
-Voucher spam (asli),You have been selected for a free travel voucher. Send your card details to claim it now.,0.9993388934510791,Spam,0.9730116242862485,Spam,0.82

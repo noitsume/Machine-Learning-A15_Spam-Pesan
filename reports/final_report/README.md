@@ -1,21 +1,23 @@
-# Panduan Pemetaan 13 Bagian Laporan Final PDF (`reports/final_report/`)
+# A15 · Peta bukti laporan akhir
 
-Gunakan pemetaan ini saat menyusun laporan PDF **10–15 halaman** (di luar lampiran). **Seluruh angka, tabel, dan grafik diambil langsung dari keluaran eksperimen di repository ini.**
+[Repository UAS](https://github.com/noitsume/Machine-Learning-A15_Spam-Pesan) · [Alur presentasi lima menit](../../docs/project_overview.md)
 
-| No | Bagian Wajib Laporan | Sumber Notebook / CSV / Gambar |
-| :-: | :--- | :--- |
-| **1** | **Project Identity** | `README.md`, `docs/project_overview.md` (`Project ID: A15`, link GitHub) |
-| **2** | **Problem Formulation** | `docs/problem_formulation.md` (RQ1, RQ2, RQ3, konteks *evasion* & *cost-sensitive*) |
-| **3** | **Dataset and Data Understanding** | `notebooks/01_data_understanding.ipynb`, `02_eda.ipynb`, `results/tables/01_data_understanding_summary.csv`, `02_eda_statistik_train.csv`, **`fig01`**, **`fig02`**, **`fig03`** |
-| **4** | **Preprocessing and Feature Engineering** | `notebooks/03_preprocessing.ipynb`, `06_advanced_experiments.ipynb`, `results/tables/03_split_summary.csv`, `experiments/feature_experiments/ablation_feature_engineering.csv`, `feature_selection_chi2.csv`, **`fig04`**, **`fig05`**, **`fig06`** |
-| **5** | **Experimental Design** | `notebooks/04_baseline_model.ipynb`, `05_candidate_models.ipynb`, `experiments/baseline/hasil_baseline.csv`, `experiments/candidate_models/hasil_kandidat_awal.csv` |
-| **6** | **Model Development and Tuning** | `notebooks/07_hyperparameter_tuning.ipynb`, `experiments/hyperparameter_tuning/optuna_complementnb_trials.csv`, `optuna_lightgbm_trials.csv`, `best_hyperparameters.json`, **`fig07`** |
-| **7** | **Model Comparison and Selection** | `notebooks/08_model_comparison.ipynb`, `results/tables/tabel_perbandingan_model.csv`, `experiments/model_comparison/calibration_comparison.csv`, `threshold_cost_sweep.csv`, **`fig08`**, **`fig09`**, **`fig10`**, **`fig11`** |
-| **8** | **Final Model Evaluation** | `notebooks/09_final_model_evaluation.ipynb`, `results/evaluation/final_test_metrics.csv`, `final_test_classification_report.csv`, `final_test_evasion_metrics.csv`, **`fig12`**, **`fig13`** |
-| **9** | **Model Interpretation** | `notebooks/09_final_model_evaluation.ipynb`, `results/tables/xai_top_features_global.csv`, `xai_permutation_importance.csv`, `xai_counterfactual_manual.csv`, **`fig14`**, **`fig15`**, **`fig16`**, **`fig17`** |
-| **10** | **Error and Limitation Analysis** | `notebooks/09_final_model_evaluation.ipynb`, `results/error_analysis/error_pattern_summary.csv`, `test_errors_fp_fn.csv`, **`fig18`** |
-| **11** | **Reproducibility** | `reproducibility/` (`environment.txt`, `random_state.md`, `experiment_config.json`, `run_instructions.md`), `requirements.txt`, tautan GitHub |
-| **12** | **Conclusion** | Ringkasan jawaban RQ1–RQ3 berdasarkan temuan aktual |
-| **13** | **References** | `docs/references.md` |
+Panduan ini menghubungkan 13 bagian laporan dengan bukti yang dihasilkan eksperimen. Naskah PDF 10–15 halaman di luar lampiran belum disertakan. Pertahankan Project ID A15, cantumkan tautan GitHub dan beri nomor, judul serta penjelasan pada setiap tabel dan grafik.
 
-> *Simpan file PDF final laporan kelompok kalian di folder `reports/final_report/` sebelum pengumpulan.*
+| Bagian yang diminta | Bukti yang digunakan |
+| --- | --- |
+| 1. Project Identity | [Identitas, kelas, anggota, NIM dan dataset](../../README.md) |
+| 2. Problem Formulation | [Masalah utama dan tiga pertanyaan penelitian](../../docs/problem_formulation.md) |
+| 3. Dataset and Data Understanding | [Data dan Gambar 1](../../docs/dataset_description.md), [EDA train](../../results/tables/02_eda_train.csv) |
+| 4. Preprocessing and Feature Engineering | [Pembersihan dan pasangan](../../src/data_preprocessing.py), [TF-IDF dan ciri gaya](../../src/feature_engineering.py) |
+| 5. Experimental Design | [Pemisahan data](../../results/tables/03_split.csv), [baseline](../../experiments/baseline/validation_metrics.csv), [metrik](../../docs/problem_formulation.md) |
+| 6. Model Development and Tuning | [F0–F2](../../experiments/feature_experiments/ablation.csv) dan [skor 12 pelatihan](../../experiments/hyperparameter_tuning/fold_scores.csv) |
+| 7. Model Comparison and Selection | [Pemilihan fitur](../../experiments/feature_experiments/feature_ranking.csv) dan [keputusan validasi](../../experiments/model_comparison/ranking.csv) |
+| 8. Final Model Evaluation | [Hasil test](../../results/evaluation/test_metrics.csv), [Gambar 2](../../results/figures/02_robustness.png) dan [Gambar 3](../../results/figures/03_confusion.png) |
+| 9. Model Interpretation | [Tiga pengacakan per blok fitur](../../results/tables/permutation.csv) |
+| 10. Error and Limitation Analysis | [FP dan FN per ID](../../results/error_analysis/test_errors.csv), [keterbatasan dan contoh](../../docs/project_overview.md) |
+| 11. Reproducibility | [Cara menjalankan](../../reproducibility/run_instructions.md), [versi](../../requirements.txt), [seed](../../reproducibility/random_state.md) |
+| 12. Conclusion | [Jawaban berdasarkan hasil dan batas cakupan](../../docs/project_overview.md) |
+| 13. References | [Daftar referensi](../../docs/references.md) |
+
+Folder M2 sampai M7 disediakan untuk laporan milestone asli kelompok. Artefak evaluasi yang dihasilkan notebook berada di `results/`.

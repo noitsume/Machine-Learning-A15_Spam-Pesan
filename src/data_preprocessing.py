@@ -63,9 +63,8 @@ def get_project_root(start: Path | None = None) -> Path:
 def verify_sha256(path: Path, expected: str = EXPECTED_SHA256) -> str:
     """Compute SHA-256 of a file and assert it matches expected digest."""
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    assert digest == expected, (
-        f"SHA-256 mismatch for {path.name}: got {digest}, expected {expected}."
-    )
+    if digest != expected:
+        raise ValueError(f"SHA-256 tidak cocok untuk {path.name}: {digest}")
     return digest
 
 
@@ -131,7 +130,8 @@ def run_full_preprocessing(
         .str.replace(r"[^a-z]", "", regex=True)
     )
 
-    split_awal = pd.read_csv(split_awal_csv_path).set_index("id_baris")["split"]
+    verify_sha256(split_awal_csv_path, "dfb3cfdb3050e352e566e1eb9df79c14c0cbe2ca4b52901a3d78a784785889e5")
+    split_awal = pd.read_csv(split_awal_csv_path, keep_default_na=False).set_index("id_baris")["split"]
     data["split"] = data["id_baris"].map(split_awal)
     assert data["split"].notna().all(), "Missing split assignment from pembagian_awal.csv."
 
@@ -164,9 +164,9 @@ def run_full_preprocessing(
         ignore_index=True,
     )
 
-    karantina.to_csv(out_dir / "pola_lintas_split_dikeluarkan.csv", index=False)
-    audit.to_csv(out_dir / "baris_dikeluarkan.csv", index=False)
-    manifest.to_csv(out_dir / "pembagian_data.csv", index=False)
+    karantina.to_csv(out_dir / "pola_lintas_split_dikeluarkan.csv", index=False, lineterminator="\r\n")
+    audit.to_csv(out_dir / "baris_dikeluarkan.csv", index=False, lineterminator="\r\n")
+    manifest.to_csv(out_dir / "pembagian_data.csv", index=False, lineterminator="\r\n")
 
     return {
         "raw": raw,
@@ -185,7 +185,9 @@ def load_processed_splits(project_root: Path | None = None) -> Tuple[pd.DataFram
     """Load verified train, validation, and test splits using raw CSV + processed manifest."""
     root = project_root or get_project_root()
     raw, _ = load_raw_dataset(root / "data" / "raw" / "super_sms_dataset.csv", verify=True)
-    manifest = pd.read_csv(root / "data" / "processed" / "pembagian_data.csv")
+    path = root / "data/processed/pembagian_data.csv"
+    verify_sha256(path, "29ba3e8e595324deb49dce90e9254ab0b4e9e90652285bae3e82aa5f886c801b")
+    manifest = pd.read_csv(path, keep_default_na=False)
 
     merged = manifest.merge(raw, on="id_baris", how="inner")
     assert len(merged) == len(manifest), "Manifest merge mismatch."
@@ -288,3 +290,21 @@ def build_evasion_dataset(df: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
     out["changed_light"] = out["teks_clean"] != out["teks_evasion_light"]
     out["changed_medium"] = out["teks_clean"] != out["teks_evasion_medium"]
     return out
+
+
+def make_pairs(frame, split, seed):
+    """Hentikan eksekusi bila pasangan berbeda dari arsip A15."""
+    path = get_project_root() / f"data/processed/evasion_{split}_pairs.csv"
+    pairs = build_evasion_dataset(frame, seed)
+    pairs.to_csv(path, index=False, lineterminator="\r\n")
+    return read_pairs(split)
+
+
+def read_pairs(split):
+    digests = {
+        "validation": "02e3217241dfa46cc8c2d906d811419cc80206a55546c12713f794e2baa2ef7c",
+        "test": "bf34950eed8b3640452925207a6b5a1e255897f5ce1fab14d3e8a37d3a238fd6",
+    }
+    path = get_project_root() / f"data/processed/evasion_{split}_pairs.csv"
+    verify_sha256(path, digests[split])
+    return pd.read_csv(path, keep_default_na=False)

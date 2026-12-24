@@ -1,11 +1,13 @@
-# Dokumentasi Folder `data/`
+# Data A15
 
-Folder ini memisahkan data mentah, hasil pengolahan, dan catatan data eksternal:
+| Lokasi | Isi dan asal |
+| --- | --- |
+| [raw](raw/) | Super SMS Dataset dan `pembagian_awal.csv` dari UTS. Keduanya diperiksa memakai SHA-256. |
+| [processed](processed/) | Manifest final, alasan pengeluaran baris, karantina dan pasangan asli–ringan–sedang dari notebook 01, 03 dan 09. |
+| [external](external/) | Dua pipeline UTS dan arsip prediksi validasi. Hanya untuk pembanding. |
 
-| Subfolder | Isi |
-| :--- | :--- |
-| `data/raw/` | `super_sms_dataset.csv` (`67.010` baris mentah, SHA-256 `ba825b468b59fb229cc56c15a6c2d14d593a88051d54ea2f402166bf2ab894d3`) dan `pembagian_awal.csv` (salinan utuh dari UTS Milestone 1). |
-| `data/processed/` | Dihasilkan otomatis oleh `notebooks/03_preprocessing.ipynb`: `pembagian_data.csv` (identik 100% dengan UTS), `baris_dikeluarkan.csv`, `pola_lintas_split_dikeluarkan.csv`, `evasion_validation_pairs.csv`, dan `evasion_test_pairs.csv`. |
-| `data/external/` | Proyek ini tidak menggunakan dataset eksternal tambahan; berisi `README.md` catatan referensi hasil UTS Milestone 1. |
+Gunakan `id_baris` untuk mencocokkan teks, label dan prediksi. ID tetap mengacu pada posisi baris mentah, sehingga setelah pembersihan ada nomor yang terlewat. Label 0 berarti ham dan 1 berarti spam. Saat membaca pasangan dan kunci kelompok, gunakan `keep_default_na=False` agar teks seperti NA tidak dianggap kosong.
 
-> **Perhatian:** Jangan membuka lalu menyimpan ulang `data/raw/super_sms_dataset.csv` melalui Excel atau spreadsheet lain karena dapat mengubah encoding (`cp1252`) atau akhir baris dan membuat pemeriksaan SHA-256 gagal. Berkas `.gitattributes` sudah menjaga agar file `*.csv` tidak dikonversi oleh Git.
+[Prosedur pembersihan](../docs/dataset_description.md) · [Kode dan hash](../src/data_preprocessing.py) · [Prediksi akhir](../results/evaluation/test_predictions.csv)
+
+SMS di dataset bisa memuat nomor, tautan atau teks berbahaya. Gunakan sebagai teks pasif. Untuk presentasi, pilih cuplikan tanpa identitas pribadi dan jangan buka tautan dalam pesan.

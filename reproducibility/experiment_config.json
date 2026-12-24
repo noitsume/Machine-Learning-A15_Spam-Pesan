@@ -1,143 +1,27 @@
 {
   "project_id": "A15",
-  "course": "IF2116 - Pembelajaran Mesin",
-  "class": "IF A Pagi",
   "seed": 42,
-  "dataset": {
-    "name": "Super SMS Dataset",
-    "source": "https://github.com/smspamresearch/spstudy",
-    "doi": "10.1109/ACCESS.2024.3364671",
-    "sha256": "ba825b468b59fb229cc56c15a6c2d14d593a88051d54ea2f402166bf2ab894d3",
-    "raw_rows": 67010,
-    "clean_rows": 66288,
-    "splits": {
-      "train": 46301,
-      "validation": 9955,
-      "test": 10032
-    },
-    "cv": "StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=42)"
+  "folds": 3,
+  "test_seed": 1042,
+  "feature_sets": ["F0", "F1", "F2"],
+  "grid": {
+    "ComplementNB": {"alpha": [1.0, 0.1]},
+    "LightGBM": {"num_leaves": [15, 31]}
   },
-  "candidates_new": [
-    "ComplementNB",
-    "LightGBM"
-  ],
-  "uts_reference_only": [
-    "LogisticRegression (kata)",
-    "LinearSVC (kata+karakter)"
-  ],
-  "final_model": {
-    "name": "LightGBM Tuned",
-    "feature_config": "F3 (Leetspeak Norm Terjaga + TF-IDF kata 1-2 & karakter 3-5 + 10 Fitur Leksikal)",
-    "hyperparameters": {
-      "n_estimators": 200,
-      "learning_rate": 0.1847484375601964,
-      "num_leaves": 50,
-      "min_child_samples": 42,
-      "colsample_bytree": 0.19680559213273097,
-      "reg_alpha": 0.003775887545682684,
-      "reg_lambda": 0.0016400214911202306,
-      "subsample": 0.8,
-      "subsample_freq": 1,
-      "max_bin": 63,
-      "random_state": 42,
-      "n_jobs": -1,
-      "force_col_wise": true,
-      "verbose": -1
-    },
-    "calibration_method": "sigmoid",
-    "cost_matrix": {
-      "FP_ham_cost": 3.0,
-      "FN_spam_cost": 1.0
-    },
-    "decision_threshold": 0.82,
-    "artifact_path": "models/final_model/final_model.joblib",
-    "artifact_bytes": 1885678
+  "lightgbm_fixed": {
+    "n_estimators": 60,
+    "learning_rate": 0.15,
+    "min_child_samples": 30,
+    "max_bin": 31,
+    "colsample_bytree": 0.15,
+    "n_jobs": 4,
+    "deterministic": true,
+    "force_col_wise": true,
+    "verbosity": -1
   },
-  "validation_metrics": {
-    "Model": "LightGBM Tuned (F3 + sigmoid)",
-    "CV_Macro_F1_mean": 0.9914885422009663,
-    "CV_Macro_F1_std": 7.192860106983303e-05,
-    "Val_Macro_F1_Clean": 0.9902825304457936,
-    "Val_Accuracy_Clean": 0.9907584128578604,
-    "Val_PR_AUC": 0.9987105074238993,
-    "Val_ROC_AUC": 0.9991898387101007,
-    "Val_Brier": 0.006295710880096294,
-    "Val_FP_Rate_Ham": 0.002645065300049595,
-    "Val_Macro_F1_Med_Evasion": 0.9890562054312984,
-    "Flip_Spam_to_Ham_Med": 0.0,
-    "Expected_Cost_Val": 0.01245605223505776,
-    "Threshold_Digunakan": 0.82,
-    "Kalibrasi": "sigmoid",
-    "Detik_fit_train": 58.267307600001004
-  },
-  "test_metrics_once": {
-    "clean_t050": {
-      "Skenario": "Test Clean (threshold default = 0.50)",
-      "Threshold": 0.5,
-      "Macro_F1": 0.9938834361142344,
-      "Accuracy": 0.994218500797448,
-      "Precision_Spam": 0.9932274029695232,
-      "Recall_Spam": 0.9916775032509751,
-      "F1_Spam": 0.9924518479958356,
-      "Precision_Ham": 0.9948328758275472,
-      "Recall_Ham": 0.9957976402133506,
-      "F1_Ham": 0.9953150242326332,
-      "FP_Rate_Ham": 0.0042023597866494,
-      "FN_Rate_Spam": 0.0083224967490247,
-      "TN": 6161,
-      "FP": 26,
-      "FN": 32,
-      "TP": 3813,
-      "PR_AUC": 0.9994562314867814,
-      "ROC_AUC": 0.9996342009116392,
-      "Brier": 0.004478428316469,
-      "Log_Loss": 0.0190801779925278
-    },
-    "clean_locked": {
-      "Skenario": "Test Clean (threshold terkunci = 0.82)",
-      "Threshold": 0.82,
-      "Macro_F1": 0.9934498743691498,
-      "Accuracy": 0.9938197767145136,
-      "Precision_Spam": 0.9973704969760716,
-      "Recall_Spam": 0.9864759427828348,
-      "F1_Spam": 0.9918933054393304,
-      "Precision_Ham": 0.991651950553861,
-      "Recall_Ham": 0.9983837077743656,
-      "F1_Ham": 0.995006443298969,
-      "FP_Rate_Ham": 0.0016162922256343,
-      "FN_Rate_Spam": 0.0135240572171651,
-      "TN": 6177,
-      "FP": 10,
-      "FN": 52,
-      "TP": 3793,
-      "PR_AUC": 0.9994562314867814,
-      "ROC_AUC": 0.9996342009116392,
-      "Brier": 0.004478428316469,
-      "Log_Loss": 0.0190801779925278
-    },
-    "evasion_locked": {
-      "Label": "LightGBM Tuned (Test)",
-      "Clean_Macro_F1": 0.9934498743691498,
-      "Clean_Accuracy": 0.9938197767145136,
-      "Clean_Recall_Spam": 0.9864759427828348,
-      "Clean_FP_Rate_Ham": 0.0016162922256343,
-      "Clean_PR_AUC": 0.9994562314867814,
-      "Clean_Brier": 0.004478428316469,
-      "Light_Macro_F1": 0.992715086352434,
-      "Light_Recall_Spam": 0.987256176853056,
-      "Light_FP_Rate_Ham": 0.0032325844512687,
-      "Medium_Macro_F1": 0.9912602724384316,
-      "Medium_Accuracy": 0.9917264752791068,
-      "Medium_Recall_Spam": 0.9924577373211964,
-      "Medium_FP_Rate_Ham": 0.0087279780184257,
-      "Drop_Macro_F1_Medium": 0.0021896019307182,
-      "Drop_Recall_Spam_Medium": -0.0059817945383614,
-      "Flip_Spam_to_Ham_Light": 0.0028608582574772,
-      "Flip_Ham_to_Spam_Light": 0.0016162922256343,
-      "Flip_Total_Light": 0.0034888357256778,
-      "Flip_Spam_to_Ham_Medium": 0.000520156046814,
-      "Flip_Ham_to_Spam_Medium": 0.0071116857927913,
-      "Flip_Total_Medium": 0.0070773524720893
-    }
-  }
+  "feature_selection": "mean over two candidates of min(validation macro F1 clean, medium)",
+  "grid_selection": "mean train CV macro F1 on unmodified held-out folds",
+  "model_selection": "min(validation macro F1 clean, medium), then clean",
+  "decision": "predict",
+  "permutation_repeats": 3
 }

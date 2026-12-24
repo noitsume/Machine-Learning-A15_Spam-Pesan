@@ -1,0 +1,11 @@
+{
+  "config": "F1",
+  "params": {
+    "ComplementNB": {
+      "alpha": 0.1
+    },
+    "LightGBM": {
+      "num_leaves": 31
+    }
+  }
+}

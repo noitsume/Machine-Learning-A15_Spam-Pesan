@@ -1,135 +1,60 @@
 # Machine Learning-A15_Spam Pesan
 
-**IF2116 · Proyek UAS A15 · Klasifikasi spam SMS**
+**IF2116 · A15 · UAS Pembelajaran Mesin · IF A Pagi · S-1 Teknik Informatika, Universitas Mikroskil**
 
-Kelompok A15 menguji apakah penyaring spam tetap mengenali pesan saat sebagian huruf diganti angka, misalnya `Discount` menjadi `D1scount`. Kami juga mengukur dampak salah memblokir SMS biasa (*ham*) dan meloloskan spam.
+Seberapa jauh angka 99% dari UTS bertahan ketika `dial toll free` berubah menjadi `d1al t0ll fr3e`? Kami memasukkan tiga versi dari setiap SMS ke dua model asli UTS dan satu model akhir UAS. **Linear SVM UTS paling akurat pada ejaan asli dan samaran ringan. LightGBM UAS paling akurat pada samaran sedang.**
 
-Model akhir **LightGBM dengan kalibrasi sigmoid dan ambang 0,82** salah memblokir **10 dari 6.187** SMS biasa dan meloloskan **52 dari 3.845** spam pada data uji. Pada ambang 0,50 angkanya masing-masing 26 dan 32. Pilihan ambang dibuat dari data validasi dengan bobot biaya 3 untuk salah blokir dan 1 untuk spam yang lolos.
+[Demo dan alur presentasi](docs/project_overview.md) · [Metode dan rumus](docs/problem_formulation.md) · [Petunjuk menjalankan](reproducibility/run_instructions.md) · [Peta laporan UAS](reports/final_report/README.md)
 
-[Perubahan dari UTS](docs/project_overview.md) · [Jalankan atau verifikasi model](reproducibility/run_instructions.md) · [Hasil uji](results/evaluation/final_test_metrics.csv) · [Peta laporan](reports/final_report/README.md)
+## Dari mana angka 99% berasal?
 
-## Identitas Proyek
+UTS melaporkan **validasi**. Linear SVM benar pada 6.020 ham dan 3.837 spam, sehingga (6.020 + 3.837) / 9.955 = **99,02%**. Kedua pipeline UTS menghasilkan ulang seluruh prediksi yang tercatat di [arsip UTS](data/external/). Ketika ejaan diubah ke tingkat sedang, 75 spam yang awalnya tertangkap menjadi lolos dan 5 kembali tertangkap. [Angka validasi lengkap](experiments/baseline/validation_metrics.csv).
 
-| Keterangan | Isi |
-| :--- | :--- |
-| **Project ID** | **`A15`** *(konsisten dengan M1–M6)* |
-| **Kelas** | IF A Pagi |
-| **Mata Kuliah** | IF2116 — Pembelajaran Mesin |
-| **Program Studi** | S-1 Teknik Informatika, Universitas Mikroskil |
-| **Dataset** | [Super SMS Dataset](https://github.com/smspamresearch/spstudy) (Salman, Ikram, & Kaafar, IEEE Access 2024, DOI `10.1109/ACCESS.2024.3364671`) |
-| **Repository UAS** | [Machine Learning-A15_Spam Pesan](https://github.com/noitsume/Machine-Learning-A15_Spam-Pesan) |
-| **Repository UTS (M1)** | [github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan) |
+## Hasil pada 10.032 SMS test yang sama
 
-| Anggota Kelompok A15 | NIM |
-| :--- | :--- |
-| Julian Caesar Eben Ezer Simorangkir | `231111575` |
-| Howard Farrel Hura | `231111644` |
-| Kevin Luther Kiyosaki Gultom | `231111131` |
+**Tabel 1. Akurasi dan kesalahan setiap pipeline.** Kolom terakhir menghitung seluruh spam yang lolos dan ham yang salah diblokir pada samaran sedang. Skor test ketiga pipeline diukur saat UAS. UTS dahulu menyisihkan test.
 
----
+| Pipeline | Asli | Ringan | Sedang | Penurunan asli ke sedang | FN / FP sedang |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| UTS · Logistic Regression | 98,63% | 98,09% | 97,10% | 1,54 poin | 181 / 110 |
+| UTS · Linear SVM | **99,45%** | **99,29%** | 98,82% | 0,63 poin | 103 / 15 |
+| UAS · LightGBM F1 | 99,15% | 99,15% | **99,15%** | 0,00 poin | 54 / 31 |
 
-## Ringkasan Dataset & Anti-Leakage
+![Gambar 2. Akurasi dan recall spam terhadap samaran](results/figures/02_robustness.png)
 
-- **SHA-256 `data/raw/super_sms_dataset.csv`:** `ba825b468b59fb229cc56c15a6c2d14d593a88051d54ea2f402166bf2ab894d3`
-- **Data mentah:** `67.010` baris (`40.830` Ham, `26.178` Spam, `2` label kosong/tidak valid).
-- **Pembersihan awal:** `116` baris disisihkan (`66.894` lolos).
-- **Isolasi pola lintas split (`kunci_kelompok()`):** `606` baris dikarantina.
-- **Split akhir (identik 100% dengan UTS Milestone 1):**
-  - **`train`:** `46.301` SMS (`28.181` Ham / `18.120` Spam, `39,14%` Spam)
-  - **`validation`:** `9.955` SMS (`6.049` Ham / `3.906` Spam, `39,24%` Spam)
-  - **`test`:** `10.032` SMS (`6.187` Ham / `3.845` Spam, `38,33%` Spam) — **hanya dievaluasi 1× di `09_final_model_evaluation.ipynb`**
-- **Temuan EDA Train (`02_eda.ipynb`):**
-  - URL: **22,19%** pada Spam vs **0,04%** pada Ham.
-  - Token campur huruf-angka (*alnum mixed*): **24,35%** pada Spam vs **5,40%** pada Ham.
-  - Simbol mata uang/`%`: **2,73%** pada Spam vs **0,46%** pada Ham.
-  - Median panjang SMS: **134 karakter** (Spam) vs **50 karakter** (Ham).
+Dari 3.845 spam, SVM melewatkan 31 pada ejaan asli. Sebanyak 72 spam tambahan lolos saat disamarkan sedang dan tidak ada yang pulih, sehingga totalnya 103. LightGBM melewatkan 54 spam di ketiga kondisi. Pada samaran sedang, LightGBM menangkap **49 spam lebih banyak** daripada SVM dengan konsekuensi **16 ham lebih banyak salah diblokir**. Selisih bersihnya 33 SMS benar dari 10.032.
 
----
+![Gambar 3. Confusion matrix model UAS](results/figures/03_confusion.png)
 
-## Ringkasan Hasil Eksperimen Aktual
+Akurasi LightGBM = (6.156 + 3.791) / 10.032 = **99,15%**. Recall spam = 3.791 / 3.845 = **98,60%**. Sebanyak 85 prediksi masih salah. Tidak satu pun prediksi LightGBM berubah di antara tiga kondisi. Normalisasi dan huruf kecil memulihkan 9.856 dari 9.941 SMS yang berubah pada samaran sedang. Hasil ini terbatas pada pemetaan huruf–angka yang diuji.
 
-### 1. Baseline, referensi UTS dan kandidat pada 9.955 SMS validasi
-Dua baris terakhir membandingkan kandidat baru dengan fitur TF-IDF yang sama. Angka waktu latih merujuk ke [eksperimen awal](experiments/candidate_models/hasil_kandidat_awal.csv) dan [baseline](experiments/baseline/hasil_baseline.csv) pada mesin kelompok.
+[Prediksi per ID](results/evaluation/test_predictions.csv) · [Teks berpasangan](data/processed/evasion_test_pairs.csv) · [Metrik](results/evaluation/test_metrics.csv) · [Kasus salah](results/error_analysis/test_errors.csv)
 
-| Model | Peran | CV Macro-F1 (mean ± std) | Val Macro-F1 | Val Accuracy | PR-AUC | Brier | FP Rate Ham | Waktu latih (detik) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `DummyClassifier` (Most Frequent) | Sanity baseline | `0,3784 ± 0,0012` | `0,3780` | `0,6076` | `0,3924` | `0,3924` | `0,00%` | `0,00` |
-| `ComplementNB` (kata 1–2 saja) | Baseline teks baru | `0,9758 ± 0,0005` | `0,9736` | `0,9748` | `0,9936` | `0,0204` | `2,28%` | `2,44` |
-| *UTS Ref: Logistic Regression (kata)* | *Referensi M1* | *`0,9820 ± 0,0013`* | *`0,9798`* | *`0,9808`* | *—* | *—* | *`0,88%`* | *`1,88`* |
-| *UTS Ref: Linear SVM (kata+karakter)* | *Referensi M1* | *`0,9909 ± 0,0014`* | *`0,9897`* | *`0,9902`* | *—* | *—* | *`0,48%`* | *`9,82`* |
-| **`ComplementNB` (kata+karakter)** | **Kandidat Baru 1** | `0,9770 ± 0,0004` | `0,9747` | `0,9758` | `0,9939` | `0,0203` | `2,56%` | `13,17` |
-| **`LightGBM` (kata+karakter)** | **Kandidat Baru 2** | **`0,9902 ± 0,0002`** | **`0,9903`** | **`0,9908`** | **`0,9983`** | **`0,0081`** | **`0,55%`** | `102,59` |
+## Cara memilih model
 
-### 2. Studi *Ablation* Feature Engineering & Uji *Evasion* (Validation `9.955` SMS)
-Sumber: `experiments/feature_experiments/ablation_feature_engineering.csv`.
+1. Pertahankan [pembagian UTS](docs/dataset_description.md). Sebanyak 46.301 SMS untuk train, 9.955 untuk validasi dan 10.032 untuk test. Dummy kelas mayoritas mencapai akurasi validasi 60,76% dan recall spam 0%.
+2. Bandingkan ComplementNB dan LightGBM pada TF-IDF kata dan karakter (F0), tambah normalisasi (F1), lalu tambah 10 fitur leksikal (F2). Kode **F1** adalah nama konfigurasi fitur. **Macro-F1** adalah ukuran performa. [Eksperimen fitur](experiments/feature_experiments/ablation.csv) memilih F1.
+3. Cari dua nilai parameter per model pada tiga fold train. [Grid search](experiments/hyperparameter_tuning/grid.csv) memilih alpha 0,1 dan 31 daun maksimum. [Seleksi validasi](experiments/model_comparison/ranking.csv) memilih LightGBM dengan Macro-F1 minimum 0,986073 dibandingkan 0,971254 untuk ComplementNB.
+4. Simpan [pipeline akhir](models/final_model/) pada notebook 08. Notebook 09 mengukur test, mengacak kelompok fitur dan mencatat kesalahan. Pembagian test ini pernah dipakai pada [versi UAS sebelumnya](https://github.com/noitsume/Machine-Learning-A15_Spam-Pesan/tree/13b8a9b978ddd9ef1a1e0c70705b7ae52bd7a824). Hasil saat ini merupakan evaluasi ulang pada data yang sama.
 
-| Model | Konfigurasi Fitur | Clean Macro-F1 | Medium Evasion Macro-F1 | Flip Spam→Ham (Med) | Flip Ham→Spam (Med) |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| `ComplementNB` | `F0`: TF-IDF dasar | `0,9747` | `0,9677` | `0,69%` | `1,45%` |
-| `ComplementNB` | `F1`: TF-IDF + Leksikal | `0,9750` | `0,9648` | `0,38%` | `2,08%` |
-| `ComplementNB` | `F2`: Norm Leetspeak + TF-IDF | `0,9746` | **`0,9746`** | **`0,00%`** | **`0,00%`** |
-| `ComplementNB` | `F3`: Norm + TF-IDF + Leksikal | `0,9751` | `0,9731` | **`0,00%`** | `0,51%` |
-| `LightGBM` | `F0`: TF-IDF dasar | `0,9903` | `0,9751` | **`4,17%`** | `0,02%` |
-| `LightGBM` | `F1`: TF-IDF + Leksikal | **`0,9920`** | `0,9855` | `0,38%` | `1,09%` |
-| `LightGBM` | `F2`: Norm Leetspeak + TF-IDF | `0,9898` | **`0,9897`** | `0,03%` | **`0,00%`** |
-| `LightGBM` | `F3`: Norm + TF-IDF + Leksikal | `0,9919` | `0,9823` | **`0,00%`** | `1,85%` |
+## Jalankan dari folder proyek
 
-> **Dampak normalisasi.** Normalisasi *leetspeak* terjaga (`F2`) memangkas *Flip Rate Spam→Ham* pada `LightGBM` dari **`4,17%` → `0,03%`**. Fitur `alnum_mixed_count` pada `F3` menaikkan skor *Clean* (`0,9919`) dan menekan `Spam→Ham` ke **`0,00%`**, tetapi sedikit menaikkan `Ham→Spam` (`1,85%`) ketika SMS Ham ikut disamarkan — sebuah *trade-off* nyata yang dibahas jujur di laporan.
+Setelah [menyiapkan lingkungan Python](reproducibility/run_instructions.md), gunakan perintah pertama untuk demo satu SMS. Perintah berikutnya memverifikasi model tersimpan dan perintah terakhir menjalankan sembilan notebook.
 
-### 3. Pencarian parameter, kalibrasi dan pemilihan model pada validasi
-Kami menilai [hiperparameter](experiments/hyperparameter_tuning/best_hyperparameters.json) pada tiga fold data latih, lalu membandingkan [hasil kalibrasi dan biaya](experiments/model_comparison/model_comparison_summary.csv) pada validasi. Pengaturan [Optuna](https://optuna.readthedocs.io/en/stable/reference/samplers/generated/optuna.samplers.TPESampler.html) menggunakan sampel acak hingga percobaan ke-10 dalam setiap studi.
-
-- **Optuna `ComplementNB` (10 acak dan 10 TPE):** CV Macro-F1 mencapai `0,9818` (`alpha=0,0165`, `norm=True`). Kalibrasi **Isotonic OOF** menurunkan Brier Score dari `0,2500 → 0,0158`.
-- **Optuna `LightGBM` (8 percobaan acak):** CV Macro-F1 **`0,9915 ± 0,0001`** (`n_estimators=200`, `learning_rate=0,1847`, `num_leaves=50`, `min_child_samples=42`, `colsample_bytree=0,1968`, `reg_alpha=0,0038`, `reg_lambda=0,0016`). Kalibrasi **Sigmoid OOF** menurunkan Brier Score dari `0,0066 → 0,0063`.
-- **Model Final Terpilih (berdasarkan *Expected Cost* minimum `FP Ham = 3, FN Spam = 1`):**
-  **`LightGBM Tuned (F3 + Sigmoid)` @ Threshold `0,82`** — Expected Cost Val **`0,0125`** (vs `ComplementNB Tuned`: `0,0260`), Val Macro-F1 **`0,9903`**, PR-AUC **`0,9987`**, FP Rate Ham **`0,26%`**.
-
-Pada [tabel ambang](experiments/model_comparison/threshold_cost_sweep.csv), LightGBM mencapai biaya validasi minimum yang sama pada 0,82 dan 0,83. Kode memilih nilai pertama, 0,82. Dengan 16 salah blokir dan 76 spam lolos, biaya rata-ratanya (3 × 16 + 76) / 9.955 = 0,01246.
-
-### 4. Evaluasi Final 1× pada `10.032` SMS *Test Set* (`09_final_model_evaluation.ipynb`)
-Sumber: `results/evaluation/final_test_metrics.csv` & `final_test_evasion_metrics.csv`.
-
-| Skenario Test (`10.032` SMS) | Threshold | Macro-F1 | Accuracy | Precision Spam | Recall Spam | PR-AUC | ROC-AUC | Brier | FP Ham / FN Spam (FP Rate) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Clean Test (Default)** | `0,50` | `0,9939` | `0,9942` | `0,9932` | `0,9917` | `0,9995` | `0,9996` | `0,0045` | `26 / 32` (`0,42%`) |
-| **Clean Test (Terkunci)** | **`0,82`** | **`0,9934`** | **`0,9938`** | **`0,9974`** | **`0,9865`** | **`0,9995`** | **`0,9996`** | **`0,0045`** | **`10 / 52` (`0,16%`)** |
-| **Light Evasion Test** | `0,82` | `0,9927` | — | — | `0,9873` | — | — | — | Flip S→H `0,29%` · H→S `0,16%` |
-| **Medium Evasion Test** | `0,82` | `0,9913` | `0,9917` | — | `0,9925` | — | — | — | Flip S→H **`0,05%`** · H→S `0,71%` |
-
-### 5. Temuan Utama Explainable AI (XAI) & Error Analysis
-- **Exact TreeSHAP (`pred_contrib=True`):** terverifikasi *Local Accuracy* (`max |recon - raw_margin| = 9,47 × 10⁻⁶`). Fitur global teratas: `len_char` (`2,11`), `upper_ratio` (`1,89`), `quest_count` (`0,73`), `len_word` (`0,59`), dan n-gram karakter URL/pola (`ttp`, `htt`, ` http`, ` xx`, ` rs`).
-- **Group Permutation Importance (Test):** kelompok **`karakter`** (`ΔF1 = 0,3980`) dan **`leksikal`** (`ΔF1 = 0,0552`, hanya 10 fitur!) menjadi penopang utama, jauh melampaui `kata` (`ΔF1 = 0,0007`).
-- **Error Analysis (`62` kesalahan dari `10.032` SMS test: `FP = 10`, `FN = 52`):** `71,15%` FN adalah *spam tanpa URL/simbol promo*, `17,31%` FN *spam dengan ejaan/kode tak lazim*; `60,00%` FP adalah *ham bergaya ambigu lainnya*, dan `20,00%` FP *ham yang memuat URL/simbol promo*.
-
----
-
-## Struktur Repositori (Sesuai Standar IF2116)
-
-```text
-Machine-Learning-A15_Spam-Pesan/
-├── README.md
-├── requirements.txt
-├── .gitignore
-├── .gitattributes
-├── docs/                   # project_overview, problem_formulation, dataset_description, references
-├── data/
-│   ├── README.md
-│   ├── raw/                # super_sms_dataset.csv & pembagian_awal.csv (utuh, SHA-256 terkunci)
-│   ├── processed/          # hasil preprocessing, manifest split identik UTS, pasangan evasion
-│   └── external/           # catatan referensi angka UTS Milestone 1
-├── notebooks/              # 01_data_understanding.ipynb s.d. 09_final_model_evaluation.ipynb
-├── src/                    # data_preprocessing, feature_engineering, feature_selection, models, evaluation, visualization
-├── experiments/            # baseline, candidate_models, feature_experiments, hyperparameter_tuning, model_comparison
-├── results/                # figures (fig01–fig18), tables, evaluation, error_analysis
-├── models/                 # final_model/final_model.joblib (1.89 MB) & model_config.json
-├── reports/                # M2–M7 & final_report/README.md (pemetaan 13 bagian PDF)
-└── reproducibility/        # environment.txt, random_state.md, experiment_config.json, run_instructions.md
+```powershell
+.\.venv\Scripts\python.exe reproducibility/demo.py --id 2005
+.\.venv\Scripts\python.exe reproducibility/run_all.py --verify
+.\.venv\Scripts\python.exe reproducibility/run_all.py
 ```
 
----
+Pengukuran lokal sekali jalan memerlukan **12,9 detik** untuk verifikasi atau **5 menit 36 detik** untuk seluruh eksperimen beserta verifikasi, di luar instalasi. Waktu bergantung pada perangkat.
 
-## Menjalankan proyek
+## Identitas kelompok A15
 
-Ikuti [panduan eksekusi](reproducibility/run_instructions.md) untuk memeriksa 10.032 prediksi dengan model tersimpan atau melatih ulang melalui notebook 01–09. Versi pustaka tercantum dalam [requirements.txt](requirements.txt).
+| Anggota | NIM |
+| --- | --- |
+| Julian Caesar Eben Ezer Simorangkir | 231111575 |
+| Howard Farrel Hura | 231111644 |
+| Kevin Luther Kiyosaki Gultom | 231111131 |
 
-[Grafik hasil eksperimen](results/figures/) dan [tabel](results/tables/) tersedia secara terpisah. [Peta laporan akhir](reports/final_report/README.md) menghubungkan 13 bagian laporan dengan notebook, tabel, dan grafik pendukung.
+[Sumber Super SMS Dataset](https://github.com/smspamresearch/spstudy) · [Repository UTS](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan) · [Repository UAS](https://github.com/noitsume/Machine-Learning-A15_Spam-Pesan) · [Referensi](docs/references.md)

@@ -1,17 +1,8 @@
-# Dokumentasi Random State (`SEED = 42`)
+# Random state dan batas reproduksi
 
-Seluruh proses stokastik di repositori **`IF2116-ML-Project-A15`** dikunci pada satu seed global `SEED = 42` (didefinisikan di `src/data_preprocessing.py`):
-
-| Komponen | Seed yang Digunakan | Lokasi |
-| :--- | :--- | :--- |
-| `StratifiedGroupKFold(n_splits=3, shuffle=True)` | `42` | `src/data_preprocessing.py` (`get_cv_folds`) |
-| Generator *Evasion* Validation (`light` / `medium`) | `42 + 101 = 143` / `42 + 202 = 244` | `src/data_preprocessing.py` (`build_evasion_dataset`) |
-| Generator *Evasion* Test (`light` / `medium`) | `1042 + 101 = 1143` / `1042 + 202 = 1244` | `notebooks/03_preprocessing.ipynb` |
-| `LGBMClassifier` (`random_state`) | `42` | `src/models.py` & `notebooks/07_hyperparameter_tuning.ipynb` |
-| `Optuna TPESampler` (`ComplementNB` & `LightGBM`) | `42` | `notebooks/07_hyperparameter_tuning.ipynb` |
-| `LogisticRegression` (kalibrasi Sigmoid OOF) | `42` | `src/models.py` (`OOFCalibratedModel`) |
-| Sampling sub-fold *Learning Curve* | `42` | `notebooks/08_model_comparison.ipynb` |
-| `StratifiedShuffleSplit` (sampel 2.000 SMS *global TreeSHAP*) | `42` | `notebooks/09_final_model_evaluation.ipynb` |
-| *Group & Lexical Permutation Importance* | `42` | `src/evaluation.py` & `notebooks/09_final_model_evaluation.ipynb` |
-
-*Catatan: perbedaan kecil pada digit desimal ke-5/ke-6 dapat terjadi antarperangkat keras/versi BLAS atau multi-threading CPU.*
+- Konfigurasi utama [experiment_config.json](experiment_config.json) memakai seed 42. Pembagian berasal dari manifest UTS yang tetap. Tidak ada pengacakan ulang train, validasi dan test.
+- CV memakai StratifiedGroupKFold dengan tiga fold, shuffle aktif dan seed 42. [Daftar fold per ID](../experiments/hyperparameter_tuning/fold_ids.csv) mencatat satu fold evaluasi untuk tiap SMS train.
+- Base seed pasangan validasi 42 dan test 1042. Generator NumPy terpisah menambah 101 untuk ringan dan 202 untuk sedang. Urutan SMS dan versi NumPy dipertahankan. Hash pasangan dan manifest memeriksa kecocokan dengan versi awal.
+- LightGBM menggunakan CPU, empat thread, seed 42, `deterministic=True` dan `force_col_wise=True`. ComplementNB dan Dummy mayoritas tidak memerlukan pengacakan. Semua keputusan memakai label dari `predict`.
+- Pengacakan fitur memakai seed 42 dan tiga pengulangan. Dalam setiap pengulangan, urutan baris acak yang sama dipakai bergantian untuk setiap blok. Kosakata, bobot, blok lain dan label tetap.
+- Versi pustaka atau arsitektur CPU lain dapat memengaruhi perhitungan numerik. SHA-256 pipeline akhir mengikat berkas lokal ke konfigurasi di satu eksekusi. Dua hasil serialisasi tidak harus identik secara biner.

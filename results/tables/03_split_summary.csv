@@ -1,4 +1,0 @@
-Split,Jumlah,Ham,Spam,Pct_Spam
-train,46301,28181,18120,39.14
-validation,9955,6049,3906,39.24
-test,10032,6187,3845,38.33

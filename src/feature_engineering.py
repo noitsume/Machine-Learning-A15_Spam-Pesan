@@ -62,7 +62,7 @@ def _normalize_token(tok: str) -> str:
     if n_alpha < 2 or n_digit < 1:
         return tok
 
-    # Avoid corrupting alphanumeric codes / short IDs like "B4U" only? Keep >=40% letters
+    # Require at least 40% letters. Mixed identifiers may still be ambiguous.
     if (n_alpha / len(tok)) < 0.40:
         return tok
 
@@ -70,19 +70,10 @@ def _normalize_token(tok: str) -> str:
     if not all(c in LEET_DIGIT_SET for c in tok if c.isdigit()):
         return tok
 
-    decoded_chars = []
-    for i, ch in enumerate(tok):
-        if ch in LEET_DECODE_MAP:
-            # Preserve casing loosely: uppercase if previous/next letter is uppercase or token is all-caps
-            rep = LEET_DECODE_MAP[ch]
-            if tok[0].isupper() and i == 0:
-                rep = rep.upper()
-            elif all(c.isupper() for c in tok if c.isalpha()):
-                rep = rep.upper()
-            decoded_chars.append(rep)
-        else:
-            decoded_chars.append(ch)
-    return "".join(decoded_chars)
+    table = LEET_DECODE_MAP
+    if tok.isupper():
+        table = {digit: letter.upper() for digit, letter in table.items()}
+    return tok.translate(str.maketrans(table))
 
 
 def normalisasi_leetspeak_terjaga(teks: str) -> str:
@@ -106,7 +97,7 @@ def normalisasi_leetspeak_terjaga(teks: str) -> str:
     return SPLIT_RE.sub(_repl, str(teks))
 
 
-class LeetspeakNormalizer(BaseEstimator, TransformerMixin):
+class LeetspeakNormalizer(TransformerMixin, BaseEstimator):
     """Stateless sklearn transformer wrapping normalisasi_leetspeak_terjaga."""
 
     def fit(self, X, y=None):
@@ -116,7 +107,7 @@ class LeetspeakNormalizer(BaseEstimator, TransformerMixin):
         return [normalisasi_leetspeak_terjaga(t) for t in X]
 
 
-class LexicalFeatureExtractor(BaseEstimator, TransformerMixin):
+class LexicalFeatureExtractor(TransformerMixin, BaseEstimator):
     """Extract 10 non-negative lexical/style features from SMS texts (pre-normalization)."""
 
     def __init__(self, sparse_output: bool = True):
@@ -171,86 +162,24 @@ class LexicalFeatureExtractor(BaseEstimator, TransformerMixin):
         return np.array(LEXICAL_FEATURE_NAMES, dtype=object)
 
 
-def build_feature_union(
-    use_char: bool = True,
-    use_lexical: bool = False,
-    use_leetspeak_norm: bool = False,
-    scale_lexical_for_nb: bool = False,
-    word_max_features: int = 30000,
-    char_max_features: int = 50000,
-    min_df: int = 2,
-    sublinear_tf: bool = True,
-) -> FeatureUnion:
-    """Build modular FeatureUnion with zero leakage (all vectorizers/scalers fit inside Pipeline)."""
-    tfidf_transformers = [
-        (
-            "kata",
-            TfidfVectorizer(
-                ngram_range=(1, 2),
-                min_df=min_df,
-                max_df=1.0,
-                max_features=word_max_features,
-                sublinear_tf=sublinear_tf,
-                dtype=np.float32,
-            ),
-        )
-    ]
-    if use_char:
-        tfidf_transformers.append(
-            (
-                "karakter",
-                TfidfVectorizer(
-                    analyzer="char",
-                    ngram_range=(3, 5),
-                    min_df=min_df,
-                    max_df=1.0,
-                    max_features=char_max_features,
-                    sublinear_tf=sublinear_tf,
-                    dtype=np.float32,
-                ),
-            )
-        )
-
-    tfidf_union = FeatureUnion(tfidf_transformers)
-
-    if use_leetspeak_norm:
-        text_branch = Pipeline([("leet_norm", LeetspeakNormalizer()), ("tfidf", tfidf_union)])
-    else:
-        text_branch = tfidf_union
-
-    branches = [("teks", text_branch)]
-
-    if use_lexical:
-        if scale_lexical_for_nb:
-            lex_branch = Pipeline(
-                [("extract", LexicalFeatureExtractor(sparse_output=True)), ("scale", MaxAbsScaler())]
-            )
-        else:
-            lex_branch = LexicalFeatureExtractor(sparse_output=True)
-        branches.append(("leksikal", lex_branch))
-
+def build_feature_union(config):
+    """F0 kata + karakter. F1 menormalkan teks. F2 juga membaca gaya SMS asli."""
+    if config not in ("F0", "F1", "F2"):
+        raise ValueError(config)
+    shared = dict(min_df=2, sublinear_tf=True, dtype=np.float32)
+    tfidf = FeatureUnion([
+        ("kata", TfidfVectorizer(ngram_range=(1, 2), max_features=10000, **shared)),
+        ("karakter", TfidfVectorizer(analyzer="char", ngram_range=(3, 5),
+                                     max_features=15000, **shared)),
+    ])
+    text = tfidf if config == "F0" else Pipeline([
+        ("normalisasi", LeetspeakNormalizer()), ("tfidf", tfidf)
+    ])
+    branches = [("teks", text)]
+    if config == "F2":
+        lexical = Pipeline([("extract", LexicalFeatureExtractor()), ("scale", MaxAbsScaler())])
+        branches.append(("leksikal", lexical))
     return FeatureUnion(branches)
-
-
-def get_feature_names(feature_union: FeatureUnion) -> np.ndarray:
-    """Extract ordered human-readable feature names matching transformed columns."""
-    names: List[str] = []
-    for branch_name, transformer in feature_union.transformer_list:
-        if branch_name == "teks":
-            if isinstance(transformer, Pipeline):
-                inner_union = transformer.named_steps["tfidf"]
-            else:
-                inner_union = transformer
-            for sub_name, vec in inner_union.transformer_list:
-                for feat in vec.get_feature_names_out():
-                    names.append(f"{sub_name}__{feat}")
-        elif branch_name == "leksikal":
-            for feat in LEXICAL_FEATURE_NAMES:
-                names.append(f"leksikal__{feat}")
-        else:
-            for feat in transformer.get_feature_names_out():
-                names.append(f"{branch_name}__{feat}")
-    return np.array(names, dtype=object)
 
 
 def get_feature_group_slices(feature_union: FeatureUnion) -> Dict[str, slice]:
