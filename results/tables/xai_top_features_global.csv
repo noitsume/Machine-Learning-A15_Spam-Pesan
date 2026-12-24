@@ -1,0 +1,21 @@
+rank,feature,mean_abs_shap,mean_shap
+1,leksikal__len_char,2.1085193,0.061223984
+2,leksikal__upper_ratio,1.8946753,0.14314619
+3,leksikal__quest_count,0.7341068,0.013597535
+4,leksikal__len_word,0.5883476,-0.01175754
+5,karakter__ i ,0.4190454,0.03609768
+6,leksikal__digit_count,0.39754918,-0.041560974
+7,leksikal__digit_ratio,0.39500496,-0.06925327
+8,karakter__ttp,0.38742426,-0.040711083
+9,karakter__htt,0.3387418,-0.028331185
+10,karakter__ http,0.31790683,-0.07669459
+11,leksikal__excl_count,0.2981082,0.0013431516
+12,karakter__http,0.28251225,-0.037454452
+13,karakter__.. ,0.23661,0.020163693
+14,karakter__...,0.22444981,0.006442706
+15,karakter__ xx,0.21570626,-0.03799166
+16,karakter__ htt,0.21139279,-0.036237195
+17,karakter__ rs,0.19952536,-0.028815808
+18,karakter__you,0.19026715,0.0077395076
+19,karakter__ u ,0.18157592,0.01582054
+20,karakter__xx ,0.17879303,-0.031460315

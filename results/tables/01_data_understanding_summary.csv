@@ -1,0 +1,10 @@
+Aspek,Jumlah
+Total baris mentah,67010
+Ham mentah (label=0),40830
+Spam mentah (label=1),26178
+Label tidak valid / kosong,2
+Teks kosong,1
+Karakter decoding bermasalah (),19
+Baris dengan label bertentangan,0
+Duplikat teks setelah normalisasi,95
+Jumlah baris lolos pembersihan awal,66894

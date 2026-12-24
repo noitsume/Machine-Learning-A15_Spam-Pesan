@@ -1,0 +1,9 @@
+Jenis_Error,Pola,Jumlah,Persen_dalam_jenis
+FP,Ham bergaya ambigu lainnya,6,60.0
+FP,Ham memuat URL / simbol promo,2,20.0
+FP,Ham memuat angka/nomor,1,10.0
+FP,Ham memuat kode/alnum campuran,1,10.0
+FN,Spam tanpa URL/simbol promo,37,71.15
+FN,Spam dengan ejaan/kode tak lazim,9,17.31
+FN,Spam tersamar/ambigu lainnya,5,9.62
+FN,Spam sangat pendek (<40 kar),1,1.92

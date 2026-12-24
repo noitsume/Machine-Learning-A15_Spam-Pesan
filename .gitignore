@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary / cache
+*.tmp
+*.log
+.qa/
+
+# Keep raw dataset and processed split manifest for reproducibility
+# (super_sms_dataset.csv ~6.7 MB, pembagian_awal.csv ~7.4 MB — aman di GitHub)
