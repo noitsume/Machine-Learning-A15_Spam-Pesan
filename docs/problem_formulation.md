@@ -1,38 +1,44 @@
-# A15 · Masalah dan rancangan eksperimen
+# A15 · Pertanyaan dan aturan keputusan
 
-**Bagaimana pengaruh normalisasi penyamaran ejaan dan penambahan fitur leksikal terhadap kemampuan ComplementNB dan LightGBM dalam mendeteksi SMS spam?**
+**Apa pengaruh normalisasi huruf–angka dan ciri leksikal terhadap kemampuan LinearSVC, ComplementNB dan LightGBM mengenali spam SMS?**
 
-Pada UTS, Linear SVM mengenali 9.857 dari 9.955 pesan validasi dengan benar. Bagaimana jika huruf pada pesan yang sama diganti angka, misalnya `Discount` menjadi `D1scount`? Kami mempertahankan ID dan label supaya perubahan keputusan dapat ditelusuri.
+1. Dengan fitur dan pembagian yang sama, model mana yang paling baik pada pesan asli?
+2. Seberapa banyak keputusan berubah ketika ejaan SMS yang sama diganggu? Apakah normalisasi dan sepuluh ciri leksikal membantu atau justru menambah kesalahan?
+3. Blok fitur apa yang paling berpengaruh pada model akhir? Pesan apa yang salah diblokir atau lolos?
 
-## Tiga pertanyaan penelitian
+## Eksperimen utama pada pesan asli
 
-1. Kandidat mana yang lebih baik ketika memakai fitur yang sama? Bandingkan ComplementNB dan LightGBM pada setiap konfigurasi, lalu periksa keduanya setelah tuning.
-2. Apakah normalisasi membuat prediksi lebih tahan terhadap perubahan ejaan? Bandingkan F0 dan F1 pada model serta parameter yang sama. F1 ke F2 mengukur pengaruh tambahan fitur leksikal.
-3. Kelompok fitur apa yang paling berpengaruh, dan pesan seperti apa yang masih salah? Periksa penurunan Macro-F1 setelah pengacakan, lalu baca contoh FP dan FN bersama label aslinya.
+**Tahap 1 · Fitur bersama.** Semua model dilatih ulang. F0 memakai TF-IDF kata 1–2 dan karakter 3–5. F1 menormalkan campuran huruf–angka sebelum TF-IDF. F2 menambahkan sepuluh ciri gaya dari teks sebelum normalisasi, dengan penskalaan MaxAbs berdasarkan train. Ini membuat F2 peka terhadap jumlah digit, tanda baca dan token campuran yang dapat berubah karena gangguan.
 
-## Rancangan sebelum pengujian akhir
+Kedua cabang TF-IDF memakai minimal dua dokumen, frekuensi lokal `1 + ln(tf)` untuk hitungan positif, IDF dengan smoothing dan normalisasi L2. Batas bersama ialah 10.000 fitur kata dan 15.000 fitur karakter agar muat di CPU laptop. SVM historis menggunakan batas 30.000 dan 50.000. Perbandingan ini melatih ulang keluarga algoritma UTS dengan protokol baru.
 
-- **F0** memakai TF-IDF kata 1–2 dan karakter 3–5. **F1** menormalkan ejaan sebelum TF-IDF. **F2** menambahkan 10 fitur gaya dari teks sebelum normalisasi, diskalakan dengan nilai absolut maksimum di train. Angka tambahan akibat samaran masih terlihat di cabang ini.
-- TF-IDF memakai minimal dua dokumen per fitur, frekuensi lokal `1 + ln(tf)` untuk hitungan positif dan IDF dengan smoothing. Setiap cabang dinormalisasi L2. Batas 10.000 kata/frasa dan 15.000 potongan karakter menekan penggunaan memori dan waktu CPU. Model SVM asli UTS memakai batas 30.000 dan 50.000. Perbandingan UTS–UAS berlaku untuk pipeline lengkap.
-- **Sebelum tuning**, alpha 1 dan batas 15 daun dipakai pada ketiga konfigurasi. Ambil nilai Macro-F1 yang lebih rendah dari kondisi asli dan sedang per kandidat. Rata-ratakan dua nilai minimum, lalu pilih konfigurasi bersama dengan rata-rata terbesar. Jika seri, pilih F dengan nomor lebih kecil. Kondisi ringan memperlihatkan transisi.
-- **Grid search** menguji alpha 1 dan 0,1 untuk ComplementNB serta batas 15 dan 31 daun untuk LightGBM. Alpha mengatur penghalusan hitungan fitur kelas lain. Batas daun membatasi jumlah wilayah keputusan dalam satu pohon. Enam puluh pohon, laju belajar 0,15, 15% fitur per pohon, maksimal 31 bin dan empat thread adalah batas komputasi tetap. [Konfigurasi lengkap](../reproducibility/experiment_config.json).
-- Tiga fold berkelompok memakai train saja. Per fold, kedua model berbagi matriks yang dipelajari ulang dari dua fold. Pilih parameter dengan rata-rata Macro-F1 tertinggi pada fold tersisa dalam ejaan asli. Jika seri, pakai nilai pertama pada grid. Ada 2 model × 2 nilai × 3 fold = 12 pelatihan.
-- **Sesudah tuning**, latih kedua kandidat dengan 46.301 SMS asli. Pilih nilai minimum Macro-F1 validasi asli dan sedang yang tertinggi. Jika seri, pakai skor asli lalu urutan alfabet nama model. Aturan minimum mencegah keunggulan pada satu kondisi menutupi kelemahan di kondisi lain. Ini keputusan kelompok, bukan aturan baku. Validasi dipakai beberapa kali untuk memilih, sehingga skornya bisa optimistis.
-- **Kunci model di notebook 08.** Notebook 09 menerapkan `predict` pada pipeline tersimpan dan kedua model UTS. Tanpa pelatihan pada validasi, tanpa pencarian ambang di test. Test ini juga pernah dinilai di versi UAS lama. Konfirmasi independen akan memerlukan sampel baru.
+C awal LinearSVC adalah 1, alpha ComplementNB 1, dan batas daun LightGBM 31. Pilih F0, F1 atau F2 dengan rata-rata Macro-F1 validasi asli tertinggi dari ketiga algoritma. Jika seri ambil fitur paling sederhana. Satu pilihan bersama menjaga kesetaraan input. Hasil ini tidak mengklaim bahwa pilihan tersebut optimal untuk setiap algoritma.
 
-## Dari keputusan ke nilai
+**Tahap 2 · Grid kecil.** Tiga nilai per algoritma dikalikan tiga fold berkelompok pada train menghasilkan 27 pelatihan saat tuning. Fitur dipelajari ulang pada dua fold dan dibagikan ke seluruh kandidat, lalu dinilai pada fold tersisa. Pilih rata-rata Macro-F1 tertinggi per algoritma. Jika seri ambil entri pertama.
 
-Kelas positif adalah spam. TP berarti spam tertangkap, FN spam lolos, TN ham diterima dan FP ham salah diblokir.
-
-| Ukuran | Perhitungan | Makna |
+| Kandidat | Grid | Arti |
 | --- | --- | --- |
-| Akurasi | (TP + TN) / N | Bagian SMS yang benar |
-| Precision spam | TP / (TP + FP) | Bagian prediksi spam yang benar |
-| Recall spam | TP / (TP + FN) | Bagian seluruh spam yang tertangkap |
-| F1 spam | 2TP / (2TP + FP + FN) | Menimbang precision dan recall spam |
-| F1 ham | 2TN / (2TN + FP + FN) | Perhitungan simetris untuk ham |
-| Macro-F1 | (F1 spam + F1 ham) / 2 | Kedua kelas mendapat bobot sama |
-| Penurunan akurasi | 100 × (akurasi asli − akurasi samaran) | Selisih dalam poin persentase |
-| Spam baru lolos | label = 1, prediksi asli = 1, prediksi samaran = 0 | Kehilangan di antara deteksi awal |
+| LinearSVC | C 1, 0,25 dan 4 | C lebih besar memberi penalti lebih besar pada pelanggaran batas keputusan |
+| ComplementNB | alpha 1, 0,1 dan 0,01 | Penghalusan hitungan fitur dari kelas lain |
+| LightGBM | 31, 15 dan 63 daun maksimum | Batas kerumitan satu pohon |
 
-Jika tak ada prediksi spam, precision spam ditulis nol. Rasio spam baru lolos memakai TP asli sebagai penyebut dan dibiarkan kosong bila TP asli nol. Selisih FN juga dipengaruhi spam yang kembali tertangkap. Itulah alasan kami menyimpan prediksi per SMS.
+LightGBM memakai 100 pohon, laju belajar 0,12, minimal 30 contoh per daun, 31 bin maksimum dan 15% fitur per pohon. Ini pilihan anggaran komputasi tetap. Detail di [konfigurasi](../reproducibility/experiment_config.json). Jumlah pilihan sama, ruang parameter dan biaya pelatihan setiap algoritma berbeda.
+
+**Tahap 3 · Pilih model.** Setelah tuning, latih ulang tiga kandidat pada seluruh train, lalu pilih Macro-F1 validasi asli tertinggi pada konfigurasi fitur bersama. Jika seri, pilih FP paling sedikit lalu nama model menurut alfabet. Validasi ikut memilih fitur dan model sehingga skornya dapat optimistis. Notebook 08 menyimpan pipeline akhir dan kontrol untuk semua F sebelum evaluasi. Tidak ada augmentasi, pencarian ambang, kalibrasi ataupun perubahan keputusan dari angka test.
+
+**Tahap 4 · Uji utama.** Evaluasi ketiga kandidat pada 10.032 SMS asli dengan konfigurasi fitur yang dipilih. Gunakan label keluaran `predict`. Periksa dua subset menurut [indikasi ejaan](dataset_description.md). Analisis kesalahan dan permutation importance pada data asli.
+
+## Eksperimen pendukung pada salinan
+
+Pilih token alfabetis ASCII minimal empat huruf yang memiliki huruf sasaran dan pasangan huruf tengah bersebelahan yang berbeda. Abaikan URL web dan email yang dikenali. Setiap kata yang memenuhi syarat dipilih dengan peluang 60%. Jika tak ada yang terpilih padahal tersedia, pilih satu. Empat kondisi memakai posisi kata yang sama pada satu ID dan seed.
+
+| Kondisi | Perubahan per kata sasaran |
+| --- | --- |
+| digit | Ganti satu huruf o, i, e, a, s atau t menjadi 0, 1, 3, 4, 5 atau 7 |
+| swap | Tukar dua huruf tengah bersebelahan tanpa mengubah awal dan akhir kata |
+| dot | Sisipkan satu titik di dalam kata |
+| mixed | Untuk tiap kata pilih acak salah satu perubahan di atas. Sebuah SMS bisa berisi beberapa jenis sekaligus |
+
+Semua versi dibuat langsung dari sumber. Tiga seed menghasilkan tiga pengulangan pada ID yang sama. Seluruh 10.032 ID dihitung, termasuk pesan yang tidak memenuhi syarat. Laporan mencantumkan pula akurasi pada ID yang benar-benar berubah. Angka rata-rata FP dan FN dapat berupa pecahan karena dirata-ratakan dari tiga pengulangan.
+
+Kontrol F0 → F1 mengukur efek penambahan normalisasi. F1 → F2 mengukur efek penambahan fitur leksikal. Parameter terpilih tiap algoritma ditahan tetap dan setiap konfigurasi dilatih pada ID asli yang sama. Pengaruh ini berlaku pada anggaran parameter tersebut. Skenario digit sengaja memakai kamus yang diketahui normalisasi. Gangguan lain menguji batasnya. Ketiga jenis gangguan tidak diasumsikan sama sulit. Label warisan belum diperiksa manusia untuk setiap pesan, sehingga hasil tidak menjamin ketahanan pada spam dunia nyata.

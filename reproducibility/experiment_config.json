@@ -2,15 +2,20 @@
   "project_id": "A15",
   "seed": 42,
   "folds": 3,
-  "test_seed": 1042,
   "feature_sets": ["F0", "F1", "F2"],
+  "initial": {
+    "LinearSVC": {"C": 1.0},
+    "ComplementNB": {"alpha": 1.0},
+    "LightGBM": {"num_leaves": 31}
+  },
   "grid": {
-    "ComplementNB": {"alpha": [1.0, 0.1]},
-    "LightGBM": {"num_leaves": [15, 31]}
+    "LinearSVC": {"C": [1.0, 0.25, 4.0]},
+    "ComplementNB": {"alpha": [1.0, 0.1, 0.01]},
+    "LightGBM": {"num_leaves": [31, 15, 63]}
   },
   "lightgbm_fixed": {
-    "n_estimators": 60,
-    "learning_rate": 0.15,
+    "n_estimators": 100,
+    "learning_rate": 0.12,
     "min_child_samples": 30,
     "max_bin": 31,
     "colsample_bytree": 0.15,
@@ -19,9 +24,14 @@
     "force_col_wise": true,
     "verbosity": -1
   },
-  "feature_selection": "mean over two candidates of min(validation macro F1 clean, medium)",
-  "grid_selection": "mean train CV macro F1 on unmodified held-out folds",
-  "model_selection": "min(validation macro F1 clean, medium), then clean",
+  "feature_selection": "mean original validation macro-F1 across all three candidates, then simpler features",
+  "grid_selection": "mean original train CV macro-F1, then first grid entry",
+  "model_selection": "original validation macro-F1, then fewer false positives, then name",
   "decision": "predict",
-  "permutation_repeats": 3
+  "permutation_repeats": 3,
+  "stress": {
+    "seeds": [1042, 2042, 3042],
+    "word_probability": 0.6,
+    "conditions": ["digit", "swap", "dot", "mixed"]
+  }
 }

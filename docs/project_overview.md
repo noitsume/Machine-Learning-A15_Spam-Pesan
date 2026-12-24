@@ -1,73 +1,66 @@
-# A15 · Alur presentasi lima menit
+# A15 · Presentasi lima menit
 
-**Judul proyek** — Ketahanan klasifikasi SMS spam terhadap penyamaran ejaan. IF2116, IF A Pagi, Universitas Mikroskil. [Anggota dan NIM](../README.md#identitas-kelompok-a15).
+[Identitas dan NIM](../README.md#identitas-a15) · [Demo HTML](../reports/final_report/demo.html) · [Metode lengkap](problem_formulation.md)
 
-## Menit 1 · Buka dengan satu SMS
+## Menit 1 · Mulai dari satu masalah
 
-> Di UTS kami mendapatkan akurasi validasi 99,02%. Kalau penulis spam mengganti beberapa huruf dengan angka tanpa mengubah maksud pesannya, apakah keputusan model masih sama?
+> Model SVM kami di UTS mencapai akurasi validasi 99,02%. Kalau penulis spam mengubah ejaan, seberapa banyak keputusan model ikut berubah? Di UAS kami membandingkan algoritma SVM dengan ComplementNB dan LightGBM pada data dan fitur yang sama.
 
-Jalankan dari folder proyek dalam lingkungan yang sudah disiapkan.
+Jelaskan perbedaan angka. **99,02%** berasal dari 9.857 keputusan benar pada 9.955 pesan validasi UTS. **99,49%** merupakan hasil test SVM yang dilatih ulang di UAS. Dua angka itu memakai bagian data dan pipeline berbeda sehingga selisihnya tidak mengukur kemajuan.
+
+## Menit 2 · Dari mana data dan modelnya?
+
+Buka [Gambar 1 dan audit dataset](dataset_description.md). Terdapat 67.010 baris mentah. Setelah mengeluarkan 116 baris bermasalah, 606 pola lintas bagian dan 3 ID train yang identik setelah normalisasi, tersisa 66.285 SMS. Train berisi 46.298, validasi 9.955 dan test 10.032 SMS.
+
+F0 mengukur TF-IDF kata dan karakter. F1 menormalkan ejaan sebelum TF-IDF. F2 menambahkan 10 ciri gaya yang dihitung sebelum normalisasi. [Rata-rata Macro-F1 validasi awal](../experiments/feature_experiments/feature_ranking.csv) memilih F2 sebesar 0,983453. Semua kandidat menerima matriks fitur yang sama.
+
+Tiga model × tiga nilai parameter × tiga fold menghasilkan 27 pelatihan saat tuning. [Rerata tiga fold](../experiments/hyperparameter_tuning/grid.csv) memilih C 0,25 untuk SVM, alpha 0,01 untuk ComplementNB dan batas 31 daun untuk LightGBM. CV menentukan parameter setiap model. [Validasi asli](../experiments/model_comparison/ranking.csv) menentukan pemenang. SVM memperoleh Macro-F1 0,990398 dan LightGBM 0,989880. LightGBM menangkap 8 spam lebih banyak, tetapi memblokir 13 ham lebih banyak. Kami mengunci SVM sebelum menilai test.
+
+## Menit 3 · Hitung skor dari pesan asli
+
+![Gambar 2. Confusion matrix seluruh kandidat](../results/figures/02_original.png)
+
+Pada SVM, 6.172 ham benar (TN), 3.809 spam benar (TP), 15 ham salah blokir (FP) dan 36 spam lolos (FN).
+
+- Akurasi = (TN + TP) / N = 9.981 / 10.032 = **99,49%**.
+- Recall spam = TP / (TP + FN) = 3.809 / 3.845 = **99,06%**.
+- Precision spam = TP / (TP + FP) = 3.809 / 3.824 = **99,61%**.
+- F1 spam = 2TP / (2TP + FP + FN) = 0,993350. F1 ham = 2TN / (2TN + FP + FN) = 0,995885.
+- Macro-F1 = rata-rata F1 spam dan ham = **0,994618**. Kedua kelas punya bobot yang sama.
+
+Pilih kelompok dengan indikasi ejaan pada demo. Dari 303 SMS, LightGBM salah satu kali dan SVM dua kali. Hanya satu SMS yang membedakannya. Penanda bentuk tulisan belum membuktikan niat penyamaran.
+
+## Menit 4 · Tunjukkan kapan LightGBM membantu
+
+Pilih F2 dan kondisi sisipan titik. Pada tiap pengulangan, seluruh kandidat menerima pesan dan posisi gangguan yang sama. Pada kondisi ini LightGBM memperoleh rata-rata akurasi **99,20%**, SVM **98,99%**, dan ComplementNB **97,62%**. LightGBM menangkap rata-rata 29,3 spam lebih banyak daripada SVM sekaligus salah memblokir 8,3 ham lebih banyak.
+
+**Tabel 1. Dua contoh berkebalikan pada seed 1042.** Kedua SMS berlabel spam dan dikenali ketiga model sebelum disamarkan. Contoh dipilih untuk menjelaskan mekanisme. Tabel skor utama tetap mencakup semua ID.
+
+| ID | Asli | Setelah sisipan | SVM | LightGBM | ComplementNB |
+| --- | --- | --- | --- | --- | --- |
+| 25801 | The account may be suspend Click for detail | The ac.count may be suspen.d Click for de.tail | Ham | Spam | Spam |
+| 14044 | new number for sale contact | new number for s.ale contact | Spam | Ham | Spam |
 
 ```powershell
-.\.venv\Scripts\python.exe reproducibility/demo.py --id 2005
+.\.venv\Scripts\python.exe reproducibility/demo.py --condition dot --seed 1042 --id 25801
+.\.venv\Scripts\python.exe reproducibility/demo.py --condition dot --seed 1042 --id 14044
 ```
 
-**Tabel 1. SMS test nomor 2005, berlabel spam.** Pada samaran sedang SVM menganggap pesan ini ham. LightGBM mempertahankan prediksi spam. Logistic Regression UTS juga benar pada pesan ini.
+Pada seed ini, 37 spam awalnya lolos dari LightGBM. Setelah penyisipan, 29 spam baru lolos dan 1 kembali tertangkap. Hasilnya 37 + 29 − 1 = 65 FN. [Prediksi dan perubahan per seed](../results/evaluation/stress_by_seed.csv).
 
-| Kondisi | Teks | SVM UTS | LightGBM UAS |
-| --- | --- | --- | --- |
-| Asli | `dial toll free and get best fit offers` | Spam | Spam |
-| Ringan | `d1al toll fr3e and get best fit offers` | Spam | Spam |
-| Sedang | `d1al t0ll fr3e and get best fit 0ff3rs` | Ham | Spam |
+## Menit 5 · Sampaikan batas hasil
 
-ID ini sekadar contoh. Untuk menyimpulkan hasil, hitung seluruh SMS dari [pasangan test](../data/processed/evasion_test_pairs.csv) dan [prediksi per ID](../results/evaluation/test_predictions.csv).
+![Gambar 3. Rerata kesalahan dari tiga seed](../results/figures/03_stress.png)
 
-## Menit 2 · Jelaskan data dan pembanding
+Bandingkan F1 dan F2 pada LightGBM dengan batas 31 daun yang sama. Saat disisipi titik, penambahan ciri leksikal mengurangi spam yang lolos dari 102,3 menjadi 59,3 per pengulangan. Saat huruf diganti angka, salah blokir justru naik dari 30 menjadi 110,7. Cabang leksikal tetap melihat digit tambahan meski cabang TF-IDF sudah menormalkannya. Perbandingan ini menguji satu blok berisi sepuluh ciri. Kita belum mengisolasi satu ciri tertentu sebagai penyebab.
 
-- UTS membandingkan Logistic Regression berbasis kata dengan Linear SVM berbasis kata dan karakter. UTS baru mencoba beberapa contoh penyamaran. SVM benar pada 9.857 dari 9.955 pesan validasi. Kedua model lama cocok dengan arsip per ID.
-- UAS mempertahankan data dan pemisahan pola. Dari 67.010 baris, 116 dibuang saat pembersihan dan 606 saat karantina. Sisa 66.288 terbagi menjadi 46.301 train, 9.955 validasi dan 10.032 test. [Gambar 1 dan EDA](dataset_description.md).
-- Setiap ham dan spam dibuatkan dua versi samaran dari teks asli. Label dan ID tetap. Satu SMS memiliki tiga kondisi, sehingga ukuran test tetap 10.032. Kelas mayoritas saja menghasilkan akurasi validasi 60,76% dan gagal mendeteksi semua spam.
+Pada model akhir SVM, [tiga pengacakan](../results/tables/permutation.csv) menurunkan Macro-F1 test asli rata-rata 0,352524 untuk karakter, 0,053158 untuk kata dan 0,008418 untuk leksikal. Model paling bergantung pada blok karakter dalam pengujian ini. Korelasi antarfitur membatasi penafsiran. Pada [kasus asli](../results/error_analysis/original_errors.csv), ID 36834 berlabel ham dengan kalimat singkat tentang pesanan salah diblokir. ID 4899 berlabel spam tetapi terdengar seperti percakapan tentang jaket dan lolos dari SVM.
 
-## Menit 3 · Tunjukkan alasan memilih fitur dan model
+**Kesimpulan.** SVM paling baik menurut keputusan validasi asli. Pada gangguan buatan, keunggulan LightGBM paling jelas untuk sisipan titik. Hasil tukar huruf praktis seri. Gangguan angka memakai aturan yang diketahui normalisasi, jadi jangan menggeneralisasi ke semua bentuk penyamaran. Test pernah dievaluasi sebelumnya. Bukti independen akan memerlukan pesan baru.
 
-**Tabel 2. Macro-F1 validasi sebelum tuning.** Dua angka di tiap kolom adalah skor asli dan sedang. Untuk setiap model ambil skor yang lebih kecil, kemudian rata-ratakan dua nilai tersebut. [Buka perhitungan](../experiments/feature_experiments/feature_ranking.csv).
+## Jika dosen bertanya
 
-| Fitur | ComplementNB | LightGBM | Rata-rata minimum |
-| --- | ---: | ---: | ---: |
-| F0 · TF-IDF kata dan karakter | 0,9695 / 0,9646 | 0,9817 / 0,9585 | 0,9616 |
-| F1 · F0 dengan normalisasi | 0,9697 / 0,9697 | 0,9835 / 0,9835 | **0,9766** |
-| F2 · F1 ditambah 10 ciri gaya | 0,9702 / 0,9687 | 0,9866 / 0,9748 | 0,9717 |
-
-Pada LightGBM dengan parameter tetap, F0 ke F1 mengurangi spam lolos dari 377 ke 109 saat samaran sedang. F2 menguranginya lagi menjadi 37, tetapi ham salah diblokir naik dari 47 ke 204. Ciri seperti rasio digit dihitung dari teks sebelum normalisasi, sehingga penyamaran dapat mengubahnya. Ini dugaan mekanisme yang konsisten dengan hasil, tanpa bukti bahwa satu fitur tertentu penyebab tunggalnya.
-
-Grid kecil di train memilih alpha 0,1 dan batas 31 daun. Contohnya, [tiga skor LightGBM](../experiments/hyperparameter_tuning/fold_scores.csv) pada 31 daun menghasilkan (0,986098 + 0,987531 + 0,984509) / 3 ≈ 0,986046. Pada 15 daun rata-ratanya 0,983512. Setelah tuning, [Macro-F1 minimum validasi](../experiments/model_comparison/ranking.csv) LightGBM 0,986073 dan ComplementNB 0,971254. Kami mengunci LightGBM F1 sebelum uji akhir.
-
-## Menit 4 · Hitung hasil dari confusion matrix
-
-![Gambar 2. Perubahan akurasi dan recall](../results/figures/02_robustness.png)
-
-Pada test, SVM unggul di ejaan asli dengan akurasi 99,45% dan samaran ringan 99,29%. Saat samaran sedang, akurasi SVM 98,82% dan LightGBM 99,15%. SVM awalnya menangkap 3.814 spam. Sebanyak 72 di antaranya lolos setelah samaran sedang, yaitu 72 / 3.814 = 1,89%. Angka ini berbeda dari total spam yang lolos, yaitu 103 / 3.845 = 2,68%.
-
-![Gambar 3. Jumlah keputusan LightGBM pada test](../results/figures/03_confusion.png)
-
-- Akurasi = (6.156 + 3.791) / 10.032 = **99,15%**.
-- Recall spam = 3.791 / (3.791 + 54) = **98,60%**.
-- Precision spam = 3.791 / (3.791 + 31) = **99,19%**.
-- F1 spam = 7.582 / (7.582 + 31 + 54) = **0,988914**. F1 ham = 12.312 / (12.312 + 31 + 54) = **0,993144**. Rata-ratanya menghasilkan **Macro-F1 0,991029**.
-
-## Menit 5 · Interpretasi dan kelemahan
-
-Pengacakan tiga kali pada test asli menghasilkan [penurunan rata-rata Macro-F1](../results/tables/permutation.csv) **0,490970** untuk blok karakter dan **0,003059** untuk blok kata. Kami menukar seluruh baris pada satu blok sambil menjaga label dan blok lain. Prediksi LightGBM lebih bergantung pada pola karakter dalam pengujian ini. Korelasi antarciri membatasi penafsiran kontribusi tiap fitur.
-
-**Mengapa hasil UAS sama persis?** Untuk samaran sedang, 91 ham tetap sama sejak awal. Dari 9.941 SMS yang berubah, 9.856 menjadi identik dengan versi asli setelah kedua sisi dinormalisasi dan diubah ke huruf kecil. Ada 85 yang masih berbeda, misalnya `53nd` menyerupai bentuk ordinal sehingga tidak dikembalikan menjadi `send`. Perbedaan itu tidak mengubah label keluaran model pada sampel ini. Jumlah tersebut kebetulan sama dengan 85 kesalahan klasifikasi. Hanya satu SMS berada di kedua kelompok.
-
-**Apakah semua masalah selesai?** Lihat [contoh kesalahan](../results/error_analysis/test_errors.csv). Ganti nomor pada perintah demo dengan 10771. SMS berlabel spam tentang penambahan penerima transfer dianggap ham oleh UAS di ketiga kondisi. Pada ID 3215 kalimat santai berlabel ham justru diblokir. SVM benar untuk kedua contoh pada kondisi asli dan sedang. Kesalahan yang sudah ada tetap bertahan setelah normalisasi.
-
-**Kesimpulan yang bisa dipertahankan.** Normalisasi memperbaiki ketahanan dua kandidat pada skenario huruf–angka yang kami buat. SVM UTS masih unggul di ejaan asli dan ringan. UAS paling akurat pada samaran sedang, tetapi memblokir lebih banyak ham daripada SVM. Pemetaan generator dan normalisasi sengaja beririsan. Test juga pernah dipakai versi UAS terdahulu. Ketahanan pada samaran berbeda dan pesan baru masih perlu diuji.
-
-## Jika dosen meminta bukti
-
-- **Dari mana 99,02%?** Jalankan `reproducibility/demo.py --split validation --level clean`. Lihat hasil SVM dan arsip notebook 04.
-- **Mengapa model lama dan baru berbeda?** Pipeline lengkap berbeda pada algoritma, batas kosakata dan normalisasi. Bukti khusus pengaruh normalisasi berasal dari F0 ke F1 pada model yang sama.
-- **Apakah kalian melatih pada SMS samaran?** Semua model UAS dilatih pada SMS train asli. Transformasi penyamaran hanya membuat pembanding evaluasi. Normalisasi F1/F2 diterapkan ketika melatih dan memprediksi.
-- **Bisakah hasil diperiksa tanpa training?** Jalankan `reproducibility/run_all.py --verify`. [Instruksi lengkap](../reproducibility/run_instructions.md).
+- **Mengapa SVM ikut dilatih ulang?** Tiga ID train harus dikarantina. Ketiga algoritma perlu mendapat data, kosakata dan perlakuan yang setara.
+- **Apakah 3 seed melipatgandakan ukuran sampel?** Tetap 10.032 ID test. Angka desimal pada FN dan FP merupakan rata-rata tiga pengulangan pada pesan yang sama.
+- **Mengapa tidak memilih pemenang dari test?** Test digunakan untuk menggambarkan hasil keputusan yang dibuat di validasi. Mengubah pilihan setelah melihat test akan memakai test sebagai data seleksi.
+- **Apakah semua bentuk penyamaran dicakup?** Belum. Hanya tiga jenis perubahan kata dan campuran antar-kata yang diukur. Perubahan makna kalimat, bahasa dan spam baru belum diuji.

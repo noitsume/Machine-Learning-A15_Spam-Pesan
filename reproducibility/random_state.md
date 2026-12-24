@@ -1,8 +1,9 @@
-# Random state dan batas reproduksi
+# Reproduksi A15
 
-- Konfigurasi utama [experiment_config.json](experiment_config.json) memakai seed 42. Pembagian berasal dari manifest UTS yang tetap. Tidak ada pengacakan ulang train, validasi dan test.
-- CV memakai StratifiedGroupKFold dengan tiga fold, shuffle aktif dan seed 42. [Daftar fold per ID](../experiments/hyperparameter_tuning/fold_ids.csv) mencatat satu fold evaluasi untuk tiap SMS train.
-- Base seed pasangan validasi 42 dan test 1042. Generator NumPy terpisah menambah 101 untuk ringan dan 202 untuk sedang. Urutan SMS dan versi NumPy dipertahankan. Hash pasangan dan manifest memeriksa kecocokan dengan versi awal.
-- LightGBM menggunakan CPU, empat thread, seed 42, `deterministic=True` dan `force_col_wise=True`. ComplementNB dan Dummy mayoritas tidak memerlukan pengacakan. Semua keputusan memakai label dari `predict`.
-- Pengacakan fitur memakai seed 42 dan tiga pengulangan. Dalam setiap pengulangan, urutan baris acak yang sama dipakai bergantian untuk setiap blok. Kosakata, bobot, blok lain dan label tetap.
-- Versi pustaka atau arsitektur CPU lain dapat memengaruhi perhitungan numerik. SHA-256 pipeline akhir mengikat berkas lokal ke konfigurasi di satu eksekusi. Dua hasil serialisasi tidak harus identik secara biner.
+- Manifest awal menggunakan berkas UTS yang sudah tetap. Pemeriksaan checksum sumber, pembersihan, karantina pola dan karantina setelah normalisasi ada di [data_preprocessing.py](../src/data_preprocessing.py). Tidak ada undian ulang ID test.
+- StratifiedGroupKFold memakai tiga fold, shuffle aktif dan seed 42. [ID per fold](../experiments/hyperparameter_tuning/fold_ids.csv) mencatat fold pemeriksaan untuk setiap SMS train. Kunci kelompok memastikan satu pola hanya hadir dalam satu fold.
+- LinearSVC dan LightGBM menggunakan seed 42. LightGBM memakai CPU, empat thread, deterministic dan force_col_wise. ComplementNB tidak membutuhkan pengacakan. [Konfigurasi](experiment_config.json) digunakan oleh kode pelatihan dan evaluasi.
+- Permutation importance memakai tiga pengulangan dengan seed 42 pada test asli. Tiap pengulangan memakai permutasi baris yang sama untuk mengacak satu blok bergantian. Model tetap.
+- Tiga seed gangguan adalah 1042, 2042 dan 3042. Seed lokal untuk sebuah pesan adalah `seed × 1.000.000 + id_baris` dengan generator Python `random.Random`. Pemilihan kata bersifat deterministik dan tidak membaca label atau keluaran model. Mengubah urutan SMS tidak mengubah variasi untuk ID yang sama.
+- [Masukan per kondisi](../results/evaluation/stress_inputs.csv) diikat ke SHA-256 dari satu kolom teks CSV berurutan, UTF-8, LF, tanpa header dan indeks. Satu baris per ID test. Nilai per seed ada di [stress_by_seed.csv](../results/evaluation/stress_by_seed.csv).
+- Versi pustaka, CPU dan lingkungan berbeda bisa memengaruhi operasi numerik. Checksum artefak joblib memeriksa kecocokan berkas dengan konfigurasi satu eksekusi. Muat hanya berkas model yang tepercaya.

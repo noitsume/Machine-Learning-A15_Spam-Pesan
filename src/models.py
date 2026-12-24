@@ -1,6 +1,7 @@
-"""Pembanding UTS, dua kandidat UAS, dan grid kecil pada train."""
-import json
+"""Tiga algoritma, satu matriks fitur per konfigurasi dan per fold."""
 from pathlib import Path
+import hashlib
+import json
 
 import joblib
 import numpy as np
@@ -10,45 +11,21 @@ from sklearn.metrics import f1_score
 from sklearn.model_selection import ParameterGrid
 from sklearn.naive_bayes import ComplementNB
 from sklearn.pipeline import Pipeline
+from sklearn.svm import LinearSVC
 
 from .data_preprocessing import get_cv_folds, verify_sha256
-from .evaluation import TEXT
 from .feature_engineering import build_feature_union
+from .evaluation import metrics
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = json.loads((ROOT / "reproducibility/experiment_config.json").read_text())
-EXTERNAL = ROOT / "data/external"
 FINAL = ROOT / "models/final_model/final_model.joblib"
-
-
-def uts_models():
-    files = {
-        "UTS LR": ("logistic_regression_kata.joblib",
-                   "227b471f5feb447db95e3bece1dd4f5cac4bcf7b6e49c9aadfb75f941116e434"),
-        "UTS SVM": ("svm_kata_karakter.joblib",
-                    "92194bd3517b4758ab14a6c121bf4a6d3dbe4f8758c2a6e4ae17efb2f4fdab58"),
-    }
-    models = {}
-    for name, (file, digest) in files.items():
-        verify_sha256(EXTERNAL / file, digest)
-        models[name] = joblib.load(EXTERNAL / file)
-    return models
-
-
-def check_uts(pairs, predictions):
-    path = EXTERNAL / "prediksi_validasi.csv"
-    verify_sha256(path, "b387b92668da545f2a56e5d28d7b52cb8bfe81670b7d590af238a1d5b66229f9")
-    archive = pd.read_csv(path, keep_default_na=False)
-    for left, right in [("id_baris", "id_baris"), ("label", "label"), ("teks_clean", "teks")]:
-        np.testing.assert_array_equal(pairs[left], archive[right])
-    for model, column in [("UTS LR", "prediksi Logistic Regression kata"),
-                          ("UTS SVM", "prediksi SVM kata-karakter")]:
-        d = predictions.loc[predictions.model == model]
-        np.testing.assert_array_equal(d.id_baris, archive.id_baris)
-        np.testing.assert_array_equal(d.clean, archive[column])
+FROZEN = ROOT / "experiments/model_comparison"
 
 
 def classifier(name, params):
+    if name == "LinearSVC":
+        return LinearSVC(dual="auto", max_iter=5000, random_state=CFG["seed"], **params)
     if name == "ComplementNB":
         return ComplementNB(**params)
     if name == "LightGBM":
@@ -56,23 +33,60 @@ def classifier(name, params):
     raise ValueError(name)
 
 
-def compare(train, pairs, config, params=None):
-    """Sekali fit fitur di train. Bagikan matriks yang sama ke dua model."""
-    if params is None:
-        params = {name: ParameterGrid(grid)[0] for name, grid in CFG["grid"].items()}
+def fit_models(train, config, params):
     features = build_feature_union(config)
-    X = features.fit_transform(train.teks)
-    models, predictions = {}, {}
-    for name, values in params.items():
-        clf = classifier(name, values).fit(X, train.label)
-        models[name] = Pipeline([("features", features), ("model", clf)])
-        predictions[name] = pairs[["id_baris", "label"]].assign(model=name)
-    del X
-    for level, column in TEXT.items():
-        matrix = features.transform(pairs[column])
-        for name, model in models.items():
-            predictions[name][level] = model["model"].predict(matrix)
-    return models, pd.concat(predictions.values(), ignore_index=True)
+    matrix = features.fit_transform(train.teks)
+    fitted = {name: classifier(name, values).fit(matrix, train.label)
+              for name, values in params.items()}
+    return features, fitted
+
+
+def predict_shared(bundle, texts):
+    features, models = bundle
+    matrix = features.transform(texts)
+    return {name: model.predict(matrix) for name, model in models.items()}
+
+
+def compare(train, val, config, params):
+    bundle = fit_models(train, config, params)
+    decisions = predict_shared(bundle, val.teks)
+    scores = pd.DataFrame([dict(config=config, model=k, **metrics(val.label, y))
+                           for k, y in decisions.items()])
+    pred = val[["id_baris", "label"]].assign(config=config, **decisions)
+    return bundle, scores, pred
+
+
+def save_bundle(bundle, config):
+    path = FROZEN / f"kontrol_{config}.joblib"
+    joblib.dump(bundle, path, compress=3)
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_bundle(config, info):
+    path = FROZEN / f"kontrol_{config}.joblib"
+    verify_sha256(path, info["hash_controls"][config])
+    return joblib.load(path)
+
+
+def freeze(train, val, best):
+    """Simpan kontrol F0–F2 dengan parameter sama. Hanya konfigurasi utama yang diranking."""
+    from .feature_selection import rank_models
+    config = best["config"]
+    params = best["params"]
+    bundle, scores, preds = compare(train, val, config, params)
+    scores = rank_models(scores)
+    winner = scores.iloc[0].model
+    pipe = Pipeline([("features", bundle[0]), ("model", bundle[1][winner])])
+    joblib.dump(pipe, FINAL, compress=3)
+    hashes = {config: save_bundle(bundle, config)}
+    for other in CFG["feature_sets"]:
+        if other != config:
+            hashes[other] = save_bundle(fit_models(train, other, params), other)
+    info = dict(model=winner, config=config, params=params[winner], train_rows=len(train),
+                selection=CFG["model_selection"], decision=CFG["decision"],
+                sha256=hashlib.sha256(FINAL.read_bytes()).hexdigest(), hash_controls=hashes)
+    (ROOT / "models/model_config.json").write_text(json.dumps(info, indent=2))
+    return scores, preds, info
 
 
 def grid_search(train, config):
@@ -82,6 +96,7 @@ def grid_search(train, config):
     held_out = np.zeros(len(train), dtype=int)
     for fold, (i, j) in enumerate(folds, 1):
         fit, check = train.iloc[i], train.iloc[j]
+        print("Fold", fold, "latih", len(i), "periksa", len(j), flush=True)
         assert set(fit.kelompok).isdisjoint(check.kelompok)
         held_out[j] = fold
         features = build_feature_union(config)

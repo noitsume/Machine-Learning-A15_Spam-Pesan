@@ -1,19 +1,12 @@
-"""Pilih satu konfigurasi bersama agar kedua kandidat menerima fitur yang sama."""
-import pandas as pd
+"""Semua keputusan di sini memakai SMS validasi asli."""
+def rank_features(scores):
+    assert len(scores) == 9 and not scores.duplicated(["config", "model"]).any()
+    table = scores.pivot(index="config", columns="model", values="macro_f1")
+    assert table.shape == (3, 3) and not table.isna().any().any()
+    table["mean_macro_f1"] = table.mean(axis=1)
+    return table.reset_index().sort_values(["mean_macro_f1", "config"], ascending=[False, True])
 
 
-def ranking(scores):
-    wide = scores.pivot(index="model", columns="level", values="macro_f1")
-    wide["minimum"] = wide[["clean", "medium"]].min(axis=1)
-    return wide.sort_values(["minimum", "clean"], ascending=False).reset_index()
-
-
-def feature_ranking(ablation):
-    rows = []
-    for config, scores in ablation.groupby("config"):
-        r = ranking(scores)
-        assert len(r) == 2
-        rows.append({"config": config, **dict(zip(r.model, r.minimum)),
-                     "mean_minimum": r.minimum.mean()})
-    # Urutan F0, F1, F2 memprioritaskan fitur paling sederhana saat seri.
-    return pd.DataFrame(rows).sort_values(["mean_minimum", "config"], ascending=[False, True])
+def rank_models(scores):
+    assert scores.config.nunique() == 1 and len(scores) == scores.model.nunique() == 3
+    return scores.sort_values(["macro_f1", "fp", "model"], ascending=[False, True, True])

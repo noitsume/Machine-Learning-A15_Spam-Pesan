@@ -1,55 +1,70 @@
 # Machine Learning-A15_Spam Pesan
 
-**IF2116 · A15 · UAS Pembelajaran Mesin · IF A Pagi · S-1 Teknik Informatika, Universitas Mikroskil**
+**IF2116 · A15 · IF A Pagi · UAS Pembelajaran Mesin · Universitas Mikroskil**
 
-Seberapa jauh angka 99% dari UTS bertahan ketika `dial toll free` berubah menjadi `d1al t0ll fr3e`? Kami memasukkan tiga versi dari setiap SMS ke dua model asli UTS dan satu model akhir UAS. **Linear SVM UTS paling akurat pada ejaan asli dan samaran ringan. LightGBM UAS paling akurat pada samaran sedang.**
+Seberapa tahan penyaring spam saat penulis mengubah ejaan SMS? **Linear SVM terpilih pada validasi asli. LightGBM paling akurat saat titik disisipkan di tengah kata pada ketiga pengulangan.** Kami memisahkan kedua hasil agar tantangan buatan tidak memengaruhi keputusan model final.
 
-[Demo dan alur presentasi](docs/project_overview.md) · [Metode dan rumus](docs/problem_formulation.md) · [Petunjuk menjalankan](reproducibility/run_instructions.md) · [Peta laporan UAS](reports/final_report/README.md)
+[Demo interaktif untuk diunduh](reports/final_report/demo.html) · [Alur presentasi lima menit](docs/project_overview.md) · [Metode](docs/problem_formulation.md) · [Cara menjalankan](reproducibility/run_instructions.md) · [Peta laporan](reports/final_report/README.md)
 
-## Dari mana angka 99% berasal?
+## Satu kandidat UTS dan dua kandidat UAS
 
-UTS melaporkan **validasi**. Linear SVM benar pada 6.020 ham dan 3.837 spam, sehingga (6.020 + 3.837) / 9.955 = **99,02%**. Kedua pipeline UTS menghasilkan ulang seluruh prediksi yang tercatat di [arsip UTS](data/external/). Ketika ejaan diubah ke tingkat sedang, 75 spam yang awalnya tertangkap menjadi lolos dan 5 kembali tertangkap. [Angka validasi lengkap](experiments/baseline/validation_metrics.csv).
+LinearSVC adalah algoritma terbaik UTS. Kami melatih ulang LinearSVC, ComplementNB dan LightGBM pada 46.298 SMS yang sama. Pembagian UTS dipertahankan kecuali tiga ID train yang identik dengan validasi atau test setelah normalisasi. Sebanyak 9.955 SMS dipakai untuk validasi dan seluruh 10.032 SMS test tetap dinilai. [Audit dari 67.010 baris mentah](docs/dataset_description.md).
 
-## Hasil pada 10.032 SMS test yang sama
+**Tabel 1. Pemilihan model dari SMS validasi asli.** Semua kandidat memakai F2, yaitu TF-IDF kata dan karakter setelah normalisasi ditambah 10 fitur gaya dari SMS sebelum normalisasi. Masing-masing mendapat tiga pilihan parameter dan tiga fold train. Keputusan berdasarkan Macro-F1 validasi asli tertinggi.
 
-**Tabel 1. Akurasi dan kesalahan setiap pipeline.** Kolom terakhir menghitung seluruh spam yang lolos dan ham yang salah diblokir pada samaran sedang. Skor test ketiga pipeline diukur saat UAS. UTS dahulu menyisihkan test.
+| Kandidat | Parameter terpilih | Rerata Macro-F1 CV | Macro-F1 validasi | Ham salah blokir | Spam lolos |
+| --- | --- | ---: | ---: | ---: | ---: |
+| **LinearSVC** | C 0,25 | 0,990599 | **0,990398** | 26 | 65 |
+| LightGBM | Maks. 31 daun | **0,991328** | 0,989880 | 39 | 57 |
+| ComplementNB | alpha 0,01 | 0,976652 | 0,972088 | 176 | 90 |
 
-| Pipeline | Asli | Ringan | Sedang | Penurunan asli ke sedang | FN / FP sedang |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| UTS · Logistic Regression | 98,63% | 98,09% | 97,10% | 1,54 poin | 181 / 110 |
-| UTS · Linear SVM | **99,45%** | **99,29%** | 98,82% | 0,63 poin | 103 / 15 |
-| UAS · LightGBM F1 | 99,15% | 99,15% | **99,15%** | 0,00 poin | 54 / 31 |
+[Skor per fold](experiments/hyperparameter_tuning/fold_scores.csv) · [Hasil validasi](experiments/model_comparison/ranking.csv) · [Keputusan tersimpan](models/model_config.json) · [Pipeline final](models/final_model/final_model.joblib)
 
-![Gambar 2. Akurasi dan recall spam terhadap samaran](results/figures/02_robustness.png)
+## Hasil utama pada SMS asli
 
-Dari 3.845 spam, SVM melewatkan 31 pada ejaan asli. Sebanyak 72 spam tambahan lolos saat disamarkan sedang dan tidak ada yang pulih, sehingga totalnya 103. LightGBM melewatkan 54 spam di ketiga kondisi. Pada samaran sedang, LightGBM menangkap **49 spam lebih banyak** daripada SVM dengan konsekuensi **16 ham lebih banyak salah diblokir**. Selisih bersihnya 33 SMS benar dari 10.032.
+![Gambar 2. Confusion matrix ketiga model di test asli](results/figures/02_original.png)
 
-![Gambar 3. Confusion matrix model UAS](results/figures/03_confusion.png)
+LinearSVC menghasilkan 51 kesalahan, LightGBM 63 dan ComplementNB 219. Untuk LinearSVC, akurasi = (6.172 + 3.809) / 10.032 = **99,49%**, recall spam = 3.809 / 3.845 = **99,06%** dan Macro-F1 = **0,994618**.
 
-Akurasi LightGBM = (6.156 + 3.791) / 10.032 = **99,15%**. Recall spam = 3.791 / 3.845 = **98,60%**. Sebanyak 85 prediksi masih salah. Tidak satu pun prediksi LightGBM berubah di antara tiga kondisi. Normalisasi dan huruf kecil memulihkan 9.856 dari 9.941 SMS yang berubah pada samaran sedang. Hasil ini terbatas pada pemetaan huruf–angka yang diuji.
+Pada 303 pesan asli dengan indikasi ejaan tidak biasa, LightGBM melewatkan 0 dari 233 spam dan salah memblokir 1 dari 70 ham. SVM melewatkan 1 spam dan salah memblokir 1 ham. Selisihnya hanya satu SMS. Penanda otomatis dapat mencakup kode produk dan singkatan. Ini tidak cukup untuk membuktikan keunggulan pada penyamaran alami.
 
-[Prediksi per ID](results/evaluation/test_predictions.csv) · [Teks berpasangan](data/processed/evasion_test_pairs.csv) · [Metrik](results/evaluation/test_metrics.csv) · [Kasus salah](results/error_analysis/test_errors.csv)
+[Hitungan utama](results/evaluation/original_metrics.csv) · [Prediksi per ID](results/evaluation/original_predictions.csv) · [Kedua subset](results/evaluation/natural_subsets.csv) · [Kesalahan](results/error_analysis/original_errors.csv)
 
-## Cara memilih model
+## Hasil pendukung pada salinan SMS
 
-1. Pertahankan [pembagian UTS](docs/dataset_description.md). Sebanyak 46.301 SMS untuk train, 9.955 untuk validasi dan 10.032 untuk test. Dummy kelas mayoritas mencapai akurasi validasi 60,76% dan recall spam 0%.
-2. Bandingkan ComplementNB dan LightGBM pada TF-IDF kata dan karakter (F0), tambah normalisasi (F1), lalu tambah 10 fitur leksikal (F2). Kode **F1** adalah nama konfigurasi fitur. **Macro-F1** adalah ukuran performa. [Eksperimen fitur](experiments/feature_experiments/ablation.csv) memilih F1.
-3. Cari dua nilai parameter per model pada tiga fold train. [Grid search](experiments/hyperparameter_tuning/grid.csv) memilih alpha 0,1 dan 31 daun maksimum. [Seleksi validasi](experiments/model_comparison/ranking.csv) memilih LightGBM dengan Macro-F1 minimum 0,986073 dibandingkan 0,971254 untuk ComplementNB.
-4. Simpan [pipeline akhir](models/final_model/) pada notebook 08. Notebook 09 mengukur test, mengacak kelompok fitur dan mencatat kesalahan. Pembagian test ini pernah dipakai pada [versi UAS sebelumnya](https://github.com/noitsume/Machine-Learning-A15_Spam-Pesan/tree/13b8a9b978ddd9ef1a1e0c70705b7ae52bd7a824). Hasil saat ini merupakan evaluasi ulang pada data yang sama.
+**Tabel 2. Akurasi F2 pada 10.032 ID yang sama.** Baris gangguan memakai rata-rata tiga seed. Tiap pengulangan mengubah 9.929 SMS termasuk semua spam. Sebanyak 103 ham tidak memiliki kata sasaran dan tetap ikut dihitung.
 
-## Jalankan dari folder proyek
+| Kondisi | LinearSVC | ComplementNB | LightGBM |
+| --- | ---: | ---: | ---: |
+| Asli | 99,49% | 97,82% | 99,37% |
+| Huruf menjadi angka | 99,24% | 97,73% | 98,73% |
+| Tukar dua huruf | 99,07% | 97,45% | 99,07% |
+| Sisipan titik | 98,99% | 97,62% | **99,20%** |
+| Campuran per kata | 99,32% | 97,65% | 99,24% |
 
-Setelah [menyiapkan lingkungan Python](reproducibility/run_instructions.md), gunakan perintah pertama untuk demo satu SMS. Perintah berikutnya memverifikasi model tersimpan dan perintah terakhir menjalankan sembilan notebook.
+![Gambar 3. Perbandingan jumlah kesalahan per gangguan](results/figures/03_stress.png)
+
+- **Sisipan titik.** LightGBM melewatkan rata-rata 59,3 spam dibanding 88,7 pada SVM. Konsekuensinya, LightGBM salah memblokir 20,7 ham dibanding 12,3 pada SVM. Secara bersih LightGBM benar pada rata-rata 21 SMS lebih banyak per pengulangan.
+- **Tukar huruf.** Hasil keduanya hampir seri. Selisih bersih hanya satu prediksi benar setelah menjumlahkan tiga pengulangan atas ID yang sama. Model yang unggul berubah antarseed.
+- **Huruf menjadi angka.** Untuk LightGBM, penambahan fitur leksikal dari F1 ke F2 mengurangi rata-rata spam lolos dari 50 ke 16,7 dan menaikkan salah blokir dari 30 ke 110,7. Ciri gaya tetap membaca digit pada teks sebelum normalisasi.
+
+[Semua hasil per seed](results/evaluation/stress_by_seed.csv) · [Rerata dan rentang](results/evaluation/stress_mean.csv) · [Perbandingan berpasangan](results/evaluation/paired_comparison.csv) · [Prediksi per ID](results/evaluation/stress_predictions.csv)
+
+Uji sintetis memakai label asli dan mengasumsikan makna tetap. Pemetaan angka sengaja beririsan dengan aturan normalisasi. Tidak ada pemeriksaan manusia untuk seluruh variasi. Test sudah pernah digunakan pada versi sebelumnya, sehingga hasil ini merupakan evaluasi ulang. Generalisasi pada pesan baru masih perlu diuji.
+
+## Demo dan reproduksi
+
+Unduh `reports/final_report/demo.html` dan buka di browser. Pilih kondisi, fitur, seed dan nama model untuk melihat rumusnya. Untuk perintah di bawah, ikuti [instalasi Python](reproducibility/run_instructions.md) terlebih dahulu.
 
 ```powershell
-.\.venv\Scripts\python.exe reproducibility/demo.py --id 2005
+.\.venv\Scripts\python.exe reproducibility/demo.py --condition dot --id 25801
 .\.venv\Scripts\python.exe reproducibility/run_all.py --verify
 .\.venv\Scripts\python.exe reproducibility/run_all.py
 ```
 
-Pengukuran lokal sekali jalan memerlukan **12,9 detik** untuk verifikasi atau **5 menit 36 detik** untuk seluruh eksperimen beserta verifikasi, di luar instalasi. Waktu bergantung pada perangkat.
+Pengukuran lokal menghasilkan **8 menit 59 detik** untuk sembilan notebook dan pemeriksaan hasil. Verifikasi tersendiri memerlukan **14,8 detik**. Instalasi dan ekspor HTML tidak termasuk dalam pengukuran ini.
 
-## Identitas kelompok A15
+## Identitas A15
 
 | Anggota | NIM |
 | --- | --- |
@@ -57,4 +72,4 @@ Pengukuran lokal sekali jalan memerlukan **12,9 detik** untuk verifikasi atau **
 | Howard Farrel Hura | 231111644 |
 | Kevin Luther Kiyosaki Gultom | 231111131 |
 
-[Sumber Super SMS Dataset](https://github.com/smspamresearch/spstudy) · [Repository UTS](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan) · [Repository UAS](https://github.com/noitsume/Machine-Learning-A15_Spam-Pesan) · [Referensi](docs/references.md)
+S-1 Teknik Informatika, Universitas Mikroskil · [Super SMS Dataset](https://github.com/smspamresearch/spstudy) · [Repository UTS](https://github.com/noitsume/UTS-IF-A-Pagi-A15-Spam-Pesan) · [Repository UAS](https://github.com/noitsume/Machine-Learning-A15_Spam-Pesan) · [Referensi](docs/references.md)

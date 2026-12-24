@@ -38,4 +38,7 @@ if __name__ == "__main__":
         run()
     from verify import audit
     audit()
+    if not args.verify:
+        from export_demo import export
+        export()
     print(f"Total {time.perf_counter()-start:.1f} detik")

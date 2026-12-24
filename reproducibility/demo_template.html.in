@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A15 • Klasifikasi SMS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f3;color:#122c42;font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:35px 24px}header{border-bottom:1px solid #b9c9c7;margin-bottom:22px}
+small, label{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#1f645e}
+h1{font-size:clamp(25px,4vw,40px);letter-spacing:-.04em;margin:8px 0}p{margin:8px 0 16px;color:#3f5665}
+.controls{display:flex;gap:16px;flex-wrap:wrap}label{display:grid;gap:5px;flex:1;min-width:170px}
+select{color:#12324a;background:white;padding:10px;border:1px solid #b3c5c4;border-radius:7px;font-size:15px;width:100%}
+select:disabled{opacity:.6}section{background:white;border:1px solid #d7e1df;border-radius:12px;padding:20px;margin:16px 0}
+h2{font-size:19px;margin:0 0 12px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{text-align:right;padding:12px 10px;border-bottom:1px solid #dee6e4}th{font-size:14px}td:first-child,th:first-child{text-align:left}
+tr.active{background:#e5f3f0;color:#065c54;font-weight:700}
+button{color:inherit;font:inherit;border:none;border-bottom:1px dashed currentColor;background:none;padding:0;cursor:pointer}
+.flex{display:grid;grid-template-columns:1fr 1fr;gap:25px}.row{display:grid;grid-template-columns:115px auto 50px;gap:10px;align-items:center;margin:12px 0;font-size:14px}
+.row b{text-align:right}.track{background:#edf2f1;border-radius:3px}.bar{height:15px;border-radius:3px;background:#00796c}.fp .bar{background:#b34e35}
+#calc{background:#12344c;color:white;padding:18px;border-radius:10px}#calc p{color:#ecf5f3;margin:4px 0}#calc h2{color:#adede0}
+.note{font-size:14px;margin:12px 0 0}footer{font-size:13px;color:#455e6a;margin-top:18px}
+@media(max-width:760px){.flex{grid-template-columns:1fr}main{padding:18px 12px}section{padding:14px}.controls{gap:10px}}
+</style>
+</head>
+<body>
+<main>
+<header><small>IF2116 &nbsp; / &nbsp; Kelompok A15 &nbsp; / &nbsp; Hasil notebook 09</small>
+<h1>Seberapa tahan penyaring spam SMS?</h1>
+<p id="choice"></p></header>
+<div class="controls">
+<label>Kondisi SMS<select id="mode">
+<optgroup label="SMS asli"><option value="original">Seluruh SMS asli</option><option value="indikasi">Ada indikasi ejaan</option><option value="tanpa_indikasi">Tanpa indikasi ejaan</option></optgroup>
+<optgroup label="Gangguan buatan"><option value="digit">Huruf menjadi angka</option><option value="swap">Pertukaran huruf</option><option value="dot">Sisipan titik</option><option value="mixed">Campuran per kata</option></optgroup>
+</select></label>
+<label>Fitur bersama<select id="feature"><option value="F0">F0 · TF-IDF</option><option value="F1">F1 · + normalisasi</option><option value="F2">F2 · + 10 ciri leksikal</option></select></label>
+<label>Pengulangan<select id="seed"><option value="avg">Rata-rata 3 seed</option><option>1042</option><option>2042</option><option>3042</option></select></label>
+</div>
+<section>
+<h2 id="head"></h2>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Akurasi</th><th>Macro-F1</th><th>Recall spam</th><th>FN</th><th>FP</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note" id="note"></p>
+</section>
+<section>
+<h2>Gambar 1 · Jumlah kesalahan per kondisi</h2>
+<div class="flex"><div id="fn"></div><div id="fp" class="fp"></div></div>
+<p class="note">Panjang batang memakai skala yang sama pada kedua grafik di tampilan ini. Pilih nama model pada tabel untuk memeriksa hitungannya.</p>
+</section>
+<div id="calc" aria-live="polite"></div>
+<footer>F0 memakai kata dan karakter. F1 menormalkan ejaan sebelum TF-IDF. F2 juga mengukur sepuluh ciri pada teks sebelum normalisasi. Test pernah digunakan pada versi sebelumnya. Sumber angka tersedia di results/evaluation.</footer>
+</main>
+<script>
+const data=/*DATA*/null;
+const el=id=>document.getElementById(id);
+let active=data.info.model;
+const fmt=(x,k=0)=>Number(x).toLocaleString('id-ID',{minimumFractionDigits:k,maximumFractionDigits:k});
+const pct=x=>fmt(x*100,2)+'%';
+el('feature').value=data.info.config;
+el('choice').textContent='Model final dari validasi asli adalah '+active+' dengan '+data.info.config+'. Mengubah tampilan hanya membandingkan hasil yang sudah dihitung.';
+function draw(){
+ const mode=el('mode').value, sub=['indikasi','tanpa_indikasi'].includes(mode), sim=!sub&&mode!=='original';
+ el('seed').disabled=!sim; el('feature').disabled=sub;
+ if(sub)el('feature').value=data.info.config;
+ const conf=el('feature').value, seed=el('seed').value, avg=sim&&seed==='avg';
+ let source=sub?data.natural_subsets:sim?(avg?data.stress_mean:data.stress_by_seed):data.original_metrics;
+ const list=source.filter(r=>sub?r.subset===mode:r.config===conf&&(!sim||r.condition===mode&&(avg||r.seed===seed)));
+ const digits=avg?1:0,n=x=>fmt(x,digits),one=list.find(r=>r.model===active);
+ el('head').textContent='Tabel 1 · '+fmt(one.n)+' SMS  /  '+fmt(+one.tp + +one.fn)+' spam  /  '+fmt(+one.tn + +one.fp)+' ham';
+ el('rows').innerHTML=list.map(r=>'<tr class="'+(r===one?'active':'')+'"><td><button type="button" data-model="'+r.model+'">'+r.model+'</button></td><td>'+pct(r.accuracy)+'</td><td>'+fmt(r.macro_f1,5)+'</td><td>'+pct(r.recall_spam)+'</td><td>'+n(r.fn)+'</td><td>'+n(r.fp)+'</td></tr>').join('');
+ el('rows').querySelectorAll('button').forEach(b=>b.onclick=()=>{active=b.dataset.model;draw()});
+ el('note').textContent=sub?'Penanda otomatis mencakup kode dan singkatan. Maksud pengirim belum diperiksa secara manual.':sim?fmt(one.changed)+' SMS berubah. '+(avg?'Hitungan adalah rata-rata tiga pengulangan pada ID yang sama. Macro-F1 dirata-ratakan per seed.':'Satu pengulangan pada ID test yang sama.'):'Semua ID test dipakai. Label spam adalah kelas positif.';
+ const max=Math.max(1,...list.flatMap(r=>[+r.fn,+r.fp]));
+ for(const key of ['fn','fp']){
+   el(key).innerHTML='<strong>'+(key==='fn'?'Spam lolos (FN)':'Ham salah diblokir (FP)')+'</strong>'+list.map(r=>'<div class="row"><span>'+r.model+'</span><div class="track"><div class="bar" style="width:'+100*r[key]/max+'%"></div></div><b>'+n(r[key])+'</b></div>').join('');
+ }
+ el('calc').innerHTML='<h2>'+one.model+' · '+conf+'</h2><p>Akurasi = (TN + TP) / seluruh SMS = ('+n(one.tn)+' + '+n(one.tp)+') / '+fmt(one.n)+' = '+pct(one.accuracy)+'</p><p>Recall spam = TP / semua spam = '+n(one.tp)+' / '+fmt(+one.tp + +one.fn)+' = '+pct(one.recall_spam)+'</p>'+(sim?'<p>Spam lolos = '+fmt(+one.fn-one.lost+Number(one.recovered))+' semula + '+n(one.lost)+' baru lolos − '+n(one.recovered)+' kembali tertangkap = '+n(one.fn)+'</p>':'')+(avg?'<p>Hitungan ditampilkan dengan pembulatan. Persentase memakai nilai penuh.</p>':'');
+}
+for(const id of ['mode','feature','seed'])el(id).onchange=draw;
+draw();
+</script>
+</body>
+</html>

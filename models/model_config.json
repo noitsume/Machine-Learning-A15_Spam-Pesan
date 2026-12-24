@@ -1,11 +1,16 @@
 {
-  "model": "LightGBM",
-  "config": "F1",
+  "model": "LinearSVC",
+  "config": "F2",
   "params": {
-    "num_leaves": 31
+    "C": 0.25
   },
-  "train_rows": 46301,
-  "selection": "min(validation macro F1 clean, medium), then clean",
+  "train_rows": 46298,
+  "selection": "original validation macro-F1, then fewer false positives, then name",
   "decision": "predict",
-  "sha256": "5ce9e1fdd7ad859c24d557d4e090d0a82cbe05498a665637406aa5d6b036e23d"
+  "sha256": "07cebd5356dda21fd0951f1328aa339f2f05afad51cbcb82d5c8bb1a47725c8e",
+  "hash_controls": {
+    "F2": "9aac3659e8329030611c1614948c51a425ee4144c3de8b37570efca64fe42b9e",
+    "F0": "57479269948adf0ed2dbb49dcbef553cf225c0ec112df21d0d758ffab35d9a8e",
+    "F1": "2cb36782bcffcdf8938161c84e37504be43c0cd59b4f852f1355ed59cde170d8"
+  }
 }

@@ -1,4 +1,4 @@
-IF2116 A15 | Pengukuran lokal pada Windows 11 x64
+IF2116 A15 | Windows 11 x64
 Python 3.12.4 AMD64, CPU, RAM 16 GB, LightGBM 4 thread
 Dependensi langsung yang diuji
 numpy==2.5.3
@@ -12,15 +12,15 @@ nbclient==0.11.0
 joblib==1.6.0
 lightgbm==4.7.0
 
-Durasi satu eksekusi lokal dalam detik, di luar instalasi
-01 data_understanding             6.6
-02 eda                            8.1
-03 preprocessing                  7.1
-04 baseline_model                13.1
-05 candidate_models              37.9
-06 advanced_experiments          75.4
-07 hyperparameter_tuning        103.3
-08 model_comparison              44.3
-09 final_model_evaluation        27.3
-Total termasuk verifikasi       335.8
-Mode --verify terpisah           12.9
+Durasi satu eksekusi lokal dalam detik, di luar instalasi dan ekspor demo
+01 data_understanding             7.3
+02 eda                            7.2
+03 preprocessing                  5.9
+04 baseline_model                37.5
+05 candidate_models               4.6
+06 advanced_experiments          78.2
+07 hyperparameter_tuning        172.8
+08 model_comparison             103.6
+09 final_model_evaluation       107.9
+Total termasuk verifikasi       538.8
+Mode --verify terpisah           14.8
