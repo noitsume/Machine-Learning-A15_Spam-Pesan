@@ -60,6 +60,8 @@ Pada model akhir SVM, [tiga pengacakan](../results/tables/permutation.csv) menur
 
 ## Jika dosen bertanya
 
+- **Mengapa LightGBM lebih akurat saat diberi titik?** Penambahan ciri leksikal membalik peringkat. Tujuh dari sepuluh ciri tersebut tetap sama. Untuk menguji bagian yang merusak keputusan, kami juga mengembalikan hanya TF-IDF kata pada model F2 yang sudah dilatih. Jumlah kegagalan baru pada spam yang semula dikenali kedua model turun dari 141 ke 40 pada SVM dan dari 59 ke 35 pada LightGBM, dijumlahkan dari tiga seed. [Buka perhitungan lengkap dan contoh ID 25801 serta 14044](../results/evaluation/dot_diagnostics/README.md).
+- **Apakah LightGBM belajar menghapus titik?** Tidak ada aturan penghapus titik. Pada ID 25801, potongan karakter `.co` muncul di `ac.count`. Saat hanya bobot TF-IDF potongan itu dikembalikan ke nol, skor LightGBM berbalik dari +0,03324 ke −0,48661. Efek ini menambah satu kegagalan dalam kelompok spam yang semula dikenali bersama. Temuan tersebut hanya menjelaskan satu kasus.
 - **Mengapa SVM ikut dilatih ulang?** Tiga ID train harus dikarantina. Ketiga algoritma perlu mendapat data, kosakata dan perlakuan yang setara.
 - **Apakah 3 seed melipatgandakan ukuran sampel?** Tetap 10.032 ID test. Angka desimal pada FN dan FP merupakan rata-rata tiga pengulangan pada pesan yang sama.
 - **Mengapa tidak memilih pemenang dari test?** Test digunakan untuk menggambarkan hasil keputusan yang dibuat di validasi. Mengubah pilihan setelah melihat test akan memakai test sebagai data seleksi.

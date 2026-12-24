@@ -32,7 +32,7 @@ Demo menghitung dari prediksi CSV. `--id` memanggil kembali generator untuk ID t
 .\.venv\Scripts\python.exe reproducibility/run_all.py --verify
 ```
 
-Periksa cakupan seluruh ID mentah dan test, kebocoran, pemilihan fitur, parameter, pemenang, prediksi hasil pemuatan ulang ketiga kandidat pada test asli, rincian kesalahan dan metrik dari 108 kombinasi pendukung. Verifikasi membaca prediksi gangguan yang tersimpan. Untuk menjalankan kembali inferensi sintetis dari model, gunakan notebook 09 setelah 01–08 atau jalankan semua tahap.
+Periksa cakupan seluruh ID mentah dan test, kebocoran, pemilihan fitur, parameter, pemenang, prediksi hasil pemuatan ulang ketiga kandidat pada test asli, rincian kesalahan dan metrik dari 108 kombinasi pendukung. Verifikasi membaca prediksi gangguan yang tersimpan. Untuk sisipan titik, pemeriksaan juga mencocokkan kelompok spam semula tertangkap, hitungan pemulihan, penjumlahan bobot SVM dan nilai daun LightGBM pada dua contoh. Untuk menjalankan kembali inferensi sintetis dari model, gunakan notebook 09 setelah 01–08 atau jalankan semua tahap.
 
 ## Eksekusi lengkap
 
@@ -49,6 +49,10 @@ Perintah ini menjalankan notebook 01–09, memeriksa hasil dan memperbarui demo.
 | 06 | [F0–F2 dan pemilihan fitur bersama](../experiments/feature_experiments/) |
 | 07 | [Skor per fold, ID dan parameter](../experiments/hyperparameter_tuning/) |
 | 08 | [Peringkat dan kontrol beku](../experiments/model_comparison/) serta [keputusan akhir](../models/model_config.json) |
-| 09 | [Hasil asli dan sintetis](../results/evaluation/), [daftar salah](../results/error_analysis/) dan [permutation importance](../results/tables/permutation.csv) |
+| 09 | [Hasil asli dan sintetis](../results/evaluation/), [daftar salah](../results/error_analysis/), [pengacakan fitur](../results/tables/permutation.csv) dan [diagnosis titik](../results/evaluation/dot_diagnostics/README.md) |
+
+## Mengulang hanya evaluasi dan diagnosis
+
+Jika data olahan dan tiga berkas kontrol dari tahap 08 masih tersedia, buka [notebook 09](../notebooks/09_final_model_evaluation.ipynb) di lingkungan proyek dan jalankan seluruh sel berurutan. Tahap ini tidak melatih model. Bagian akhir notebook menghasilkan [sepuluh CSV](../results/evaluation/dot_diagnostics/) termasuk delapan kombinasi blok, skor dua contoh dan uji pemulihan fitur. Hitungan pada Tabel 16 bagian kedua menjumlahkan tiga pengulangan seperti Tabel 11 di laporan. Gunakan `--verify` setelahnya. PDF adalah laporan hasil yang dibekukan saat penyusunan dan tidak berubah saat notebook dijalankan.
 
 Sumber dan pembagian data memiliki checksum. Simpan CSV tanpa mengubah enkode atau akhir baris. Gunakan hanya model joblib tepercaya. Tiga berkas kontrol masing-masing memuat transformasi fitur dan tiga algoritma untuk membandingkan F0–F2 pada parameter tetap. Model final siap pakai terpisah di `models/final_model/final_model.joblib`.

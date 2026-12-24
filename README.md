@@ -4,7 +4,7 @@
 
 Seberapa tahan penyaring spam saat penulis mengubah ejaan SMS? **Linear SVM terpilih pada validasi asli. LightGBM paling akurat saat titik disisipkan di tengah kata pada ketiga pengulangan.** Kami memisahkan kedua hasil agar tantangan buatan tidak memengaruhi keputusan model final.
 
-[Demo interaktif untuk diunduh](reports/final_report/demo.html) · [Alur presentasi lima menit](docs/project_overview.md) · [Metode](docs/problem_formulation.md) · [Cara menjalankan](reproducibility/run_instructions.md) · [Peta laporan](reports/final_report/README.md)
+[Laporan UAS PDF](reports/final_report/Laporan_UAS_IF2116_A15.pdf) · [Bukti sisipan titik](results/evaluation/dot_diagnostics/README.md) · [Demo interaktif untuk diunduh](reports/final_report/demo.html) · [Alur presentasi lima menit](docs/project_overview.md) · [Metode](docs/problem_formulation.md) · [Cara menjalankan](reproducibility/run_instructions.md) · [Peta laporan](reports/final_report/README.md)
 
 ## Satu kandidat UTS dan dua kandidat UAS
 
@@ -52,6 +52,14 @@ Pada 303 pesan asli dengan indikasi ejaan tidak biasa, LightGBM melewatkan 0 dar
 
 Uji sintetis memakai label asli dan mengasumsikan makna tetap. Pemetaan angka sengaja beririsan dengan aturan normalisasi. Tidak ada pemeriksaan manusia untuk seluruh variasi. Test sudah pernah digunakan pada versi sebelumnya, sehingga hasil ini merupakan evaluasi ulang. Generalisasi pada pesan baru masih perlu diuji.
 
+## Mengapa peringkat berbalik pada sisipan titik?
+
+Dengan TF-IDF setelah normalisasi (F1), LightGBM membuat rata-rata 125,3 kesalahan dan SVM 107. Setelah keduanya dilatih dengan 10 ciri leksikal tambahan (F2), jumlahnya menjadi 80 dan 101. Tujuh ciri tetap sama setelah penyisipan. Model LightGBM lebih sensitif terhadap pengacakan blok leksikal pada salinan bertitik.
+
+Pada 3.792 spam yang semula dikenali bersama, tiga pengulangan menghasilkan 141 kejadian spam baru lolos pada SVM dan 59 pada LightGBM. Saat hanya TF-IDF kata dikembalikan ke nilai asli tanpa melatih ulang, angkanya menjadi 40 dan 35. Perbedaan respons terhadap perubahan fitur kata menjelaskan sebagian besar selisih pada kelompok ini. Pengujian setelah evaluasi ini tidak mengubah pilihan model.
+
+[Jawaban untuk dosen dan dua contoh berkebalikan](results/evaluation/dot_diagnostics/README.md) · [Notebook 09, Tabel 16–19](notebooks/09_final_model_evaluation.ipynb) · [Kode diagnosis](src/dot_diagnostics.py)
+
 ## Demo dan reproduksi
 
 Unduh `reports/final_report/demo.html` dan buka di browser. Pilih kondisi, fitur, seed dan nama model untuk melihat rumusnya. Untuk perintah di bawah, ikuti [instalasi Python](reproducibility/run_instructions.md) terlebih dahulu.
@@ -62,7 +70,7 @@ Unduh `reports/final_report/demo.html` dan buka di browser. Pilih kondisi, fitur
 .\.venv\Scripts\python.exe reproducibility/run_all.py
 ```
 
-Pengukuran lokal menghasilkan **8 menit 59 detik** untuk sembilan notebook dan pemeriksaan hasil. Verifikasi tersendiri memerlukan **14,8 detik**. Instalasi dan ekspor HTML tidak termasuk dalam pengukuran ini.
+Sebelum penambahan diagnosis titik, sembilan notebook dan pemeriksaan hasil memerlukan 8 menit 59 detik di komputer uji. Setelah penambahan, notebook 09 saja memerlukan 2 menit 37 detik dan verifikasi terpisah 18,7 detik. Durasi keseluruhan versi baru belum diukur dalam satu eksekusi. [Rincian waktu](reproducibility/environment.txt).
 
 ## Identitas A15
 

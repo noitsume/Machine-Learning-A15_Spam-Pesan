@@ -36,6 +36,80 @@ def check_identity(frame, expected):
     assert frame.id_baris.is_unique
 
 
+def check_dots(raw, stress):
+    """Periksa pembanding A/D, jumlah yang lolos dan rekonstruksi dua contoh."""
+    folder = EVAL / "dot_diagnostics"
+    clean = raw[raw.config == "F2"].set_index("id_baris")
+    dots = stress[(stress.config == "F2") & (stress.condition == "dot")]
+    seeds = CFG["stress"]["seeds"]
+    models = ["LinearSVC", "LightGBM"]
+    common = (clean.label == 1) & clean[models].eq(1).all(axis=1)
+    controls = pd.read_csv(folder / "block_inputs.csv").set_index(["seed", "model", "source"])
+    records = pd.read_csv(folder / "common_losses.csv")
+    recovered = pd.read_csv(folder / "recovered.csv")
+    restored = pd.read_csv(folder / "restore_components.csv")
+    shuffle = pd.read_csv(folder / "lexical_shuffle.csv")
+    codes = ["AAA", "AAD", "ADA", "ADD", "DAA", "DAD", "DDA", "DDD"]
+    assert len(controls) == len(seeds)*len(models)*len(codes) and controls.index.is_unique
+    assert len(recovered) == 2*len(controls)
+    for seed in seeds:
+        dot = dots[dots.seed == seed].set_index("id_baris")
+        trace = records[records.seed == seed].set_index("id_baris")
+        missed = common & dot[models].eq(0).any(axis=1)
+        np.testing.assert_array_equal(trace.index, clean.index[missed])
+        for model in models:
+            for source, frame in [("AAA", clean), ("DDD", dot)]:
+                r = controls.loc[seed, model, source]
+                check_counts(clean.label.to_numpy(), frame[model].to_numpy(), r)
+                assert r.shared_tp == common.sum()
+                assert r.shared_lost == (common & frame[model].eq(0)).sum()
+                np.testing.assert_array_equal(trace[model+"_"+source], frame.loc[trace.index, model])
+            base = controls.loc[seed, model, "DDD"]
+            changes = restored[(restored.seed == seed) & (restored.model == model)]
+            assert len(changes) == changes.intervention.nunique() == 10
+            assert changes.original_common_lost.eq(base.shared_lost).all()
+            assert (base.shared_lost - changes.rescued + changes.newly_lost == changes.common_lost).all()
+            perm = shuffle[(shuffle.seed == seed) & (shuffle.model == model)]
+            assert len(perm) == perm.feature.nunique() == 11
+            assert (perm.fp + perm.fn - base.fp - base.fn == perm.extra_errors).all()
+            lost = trace[model+"_DDD"].eq(0)
+            other = next(m for m in models if m != model)
+            for group, mask in [("all_common_losses", lost),
+                                ("only_this_model_lost", lost & trace[other+"_DDD"].eq(1))]:
+                sub = recovered[(recovered.seed == seed) & (recovered.model == model)
+                                & (recovered.group == group)].set_index("source")
+                assert sub.index.is_unique and set(sub.index) == set(codes)
+                assert sub.lost.eq(mask.sum()).all()
+                for code in codes:
+                    assert sub.loc[code,"restored"] == trace.loc[mask, model+"_"+code].sum()
+
+    terms = pd.read_csv(folder / "svm_terms.csv")
+    trees = pd.read_csv(folder / "tree_paths.csv")
+    cases = pd.read_csv(folder / "cases.csv").set_index("id_baris")
+    single = pd.read_csv(folder / "restore_cases.csv")
+    assert set(cases.index) == set(single.id_baris) == {25801, 14044}
+    first = dots[dots.seed == seeds[0]].set_index("id_baris")
+    for idx, case in cases.iterrows():
+        t = terms[terms.id_baris == idx].set_index("feature")
+        paths = trees[trees.id_baris == idx]
+        assert len(paths) == paths.tree.nunique() == 100
+        changed = paths.leaf_clean != paths.leaf_dot
+        assert changed.sum() == case.trees_changed
+        assert changed.equals(paths.first_divergence.notna())
+        assert changed.equals((paths.clean_value <= paths.threshold) != (paths.dot_value <= paths.threshold))
+        for state, pred in [("clean", clean), ("dot", first)]:
+            np.testing.assert_allclose(t[state], t.weight*t["x_"+state], atol=1e-7)
+            svm = case.intercept + t[state].sum()
+            lgb = paths[state].sum()
+            np.testing.assert_allclose([svm,lgb], case[[state+"_svm",state+"_lgbm"]], atol=1e-10)
+            np.testing.assert_array_equal([svm>0, lgb>0], pred.loc[idx,models])
+        local = single[(single.id_baris == idx) & (single.model == "LinearSVC")].set_index("intervention")
+        for token in ["de","detail"]:
+            delta = t.delta.get("kata|"+token, 0.0)
+            np.testing.assert_allclose(local.loc["kata_"+token,"restored"], case.dot_svm-delta, atol=1e-10)
+    print("Jejak sisipan titik cocok dengan prediksi per ID, bobot SVM dan nilai daun LightGBM.")
+
+
 def audit():
     if not __debug__:
         raise RuntimeError("Jalankan tanpa flag -O.")
@@ -148,3 +222,4 @@ def audit():
     stored=pd.read_csv(EVAL/"stress_mean.csv").set_index(indexes).sort_index()
     pd.testing.assert_frame_equal(summary,stored[summary.columns],check_dtype=False,atol=1e-12,rtol=1e-12)
     print("Seluruh hitungan asli dan 108 hasil stress test cocok dengan prediksi per ID.")
+    check_dots(raw, stress)
