@@ -9,13 +9,15 @@ EVAL = ROOT / "results/evaluation"
 
 def export():
     payload = {}
-    for key in ("original_metrics", "natural_subsets", "stress_by_seed", "stress_mean"):
-        with (EVAL / (key + ".csv")).open(encoding="utf-8",newline="") as file:
+    for key in ("original_metrics", "natural_subsets", "stress_by_seed", "stress_mean",
+                "examples", "uts_original_metrics", "uts_stress_by_seed", "uts_validation_metrics"):
+        folder = ROOT / "experiments/baseline" if key == "uts_validation_metrics" else EVAL
+        with (folder / (key + ".csv")).open(encoding="utf-8",newline="") as file:
             payload[key] = list(csv.DictReader(file))
     payload["info"] = json.loads((ROOT / "models/model_config.json").read_text())
     page = (ROOT / "reproducibility/demo_template.html.in").read_text(encoding="utf-8")
     js = json.dumps(payload, separators=(",", ":")).replace("<", r"\u003c")
-    (ROOT / "reports/final_report/demo.html").write_text(page.replace("/*DATA*/null", js),encoding="utf-8")
+    (ROOT / "results/demo.html").write_text(page.replace("/*DATA*/null", js),encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch, Rectangle
 
-MODELS = ("LinearSVC", "LightGBM", "ComplementNB")
+MODELS = ("LinearSVC", "LightGBM", "LogisticRegression")
 COLORS = ("#1A3D67", "#00786F", "#AC5816")
 CLASSES = ("Ham", "Spam")
 CONDITIONS = {"digit": "Angka", "swap": "Tukar huruf", "dot": "Sisipan titik", "mixed": "Campuran"}
@@ -94,7 +94,7 @@ def original_figure(scores, path):
         text(44, 104 - 48 * i, label, 8.7, ha="right")
     for k, (model, row) in enumerate(rows.iterrows()):
         x = 50 + k * 130
-        text(x + 59, 153, model, 10.2, "bold")
+        text(x + 59, 153, model.replace("LogisticRegression", "Regresi logistik"), 10.2, "bold")
         text(x + 59, 139, f"Akurasi {_decimal(100 * row.accuracy, 2)}%")
         ax = panel(x, 32, 118, 96)
         ax.set(xlim=(0, 2), ylim=(2, 0))

@@ -12,21 +12,18 @@ nbclient==0.11.0
 joblib==1.6.0
 lightgbm==4.7.0
 
-Pengukuran awal sebelum diagnosis sisipan titik (detik, tanpa instalasi dan ekspor demo)
-01 data_understanding             7.3
-02 eda                            7.2
-03 preprocessing                  5.9
-04 baseline_model                37.5
-05 candidate_models               4.6
-06 advanced_experiments          78.2
-07 hyperparameter_tuning        172.8
-08 model_comparison             103.6
-09 final_model_evaluation       107.9
-Total termasuk verifikasi       538.8
-Mode --verify terpisah           14.8
+Milestone 2, satu eksekusi run_all.py di Windows (detik)
+01 data_understanding            32.6
+02 eda                           25.5
+03 preprocessing                 25.0
+04 baseline_model                44.7
+05 candidate_models              23.3
+06 advanced_experiments          73.2
+07 hyperparameter_tuning        154.0
+08 model_comparison             109.8
+09 final_model_evaluation       150.1
+Total dengan verifikasi dan ekspor demo    656.1
 
-Sesudah penambahan diagnosis sisipan titik (detik, dua perintah terpisah)
-09 final_model_evaluation       157.4
-Mode --verify terpisah           18.7
-Semua 26 CSV hasil evaluasi identik saat notebook 09 dijalankan ulang.
-Durasi total 01–09 versi dengan diagnosis belum diukur dalam satu eksekusi.
+Waktu 10 menit 56 detik ini mencakup startup kernel, inferensi SVM arsip,
+tiga kandidat UAS, pemeriksaan model dan diagnosis titik. Instalasi paket
+di luar pengukuran. Durasi dapat berubah menurut mesin dan beban CPU.

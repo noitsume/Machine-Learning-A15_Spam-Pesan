@@ -1,14 +1,14 @@
 {
   "config": "F2",
   "params": {
-    "ComplementNB": {
-      "alpha": 0.01
-    },
     "LightGBM": {
       "num_leaves": 31
     },
     "LinearSVC": {
       "C": 0.25
+    },
+    "LogisticRegression": {
+      "C": 4.0
     }
   }
 }

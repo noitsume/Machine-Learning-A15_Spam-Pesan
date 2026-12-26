@@ -7,10 +7,10 @@
   "train_rows": 46298,
   "selection": "original validation macro-F1, then fewer false positives, then name",
   "decision": "predict",
-  "sha256": "07cebd5356dda21fd0951f1328aa339f2f05afad51cbcb82d5c8bb1a47725c8e",
+  "sha256": "d1bb6ea86b886099567cf071e8292b301b641d861f21d01ab47e4b9a83484e9a",
   "hash_controls": {
-    "F2": "9aac3659e8329030611c1614948c51a425ee4144c3de8b37570efca64fe42b9e",
-    "F0": "57479269948adf0ed2dbb49dcbef553cf225c0ec112df21d0d758ffab35d9a8e",
-    "F1": "2cb36782bcffcdf8938161c84e37504be43c0cd59b4f852f1355ed59cde170d8"
+    "F2": "173d89ab9c016974c7c080ade8c41a7664faf2672188b2aad8475d72fa3862a2",
+    "F0": "a4bef624694df237472f099c92cb3e5e5799ad00803227fb77c189a3e183e8b5",
+    "F1": "de6ac8466f98c8b8b4467dc152760e00f964b48fab56782d12fb2aa805c73462"
   }
 }

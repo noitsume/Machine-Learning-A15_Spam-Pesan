@@ -1,8 +1,4 @@
 model,flag,error,n
-ComplementNB,False,FN,58
-ComplementNB,False,FP,156
-ComplementNB,True,FN,3
-ComplementNB,True,FP,2
 LightGBM,False,FN,37
 LightGBM,False,FP,25
 LightGBM,True,FP,1
@@ -10,3 +6,7 @@ LinearSVC,False,FN,35
 LinearSVC,False,FP,14
 LinearSVC,True,FN,1
 LinearSVC,True,FP,1
+LogisticRegression,False,FN,34
+LogisticRegression,False,FP,16
+LogisticRegression,True,FN,1
+LogisticRegression,True,FP,1

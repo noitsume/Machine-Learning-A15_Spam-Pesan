@@ -9,6 +9,7 @@ from .data_preprocessing import load_raw_dataset, verify_sha256
 from .evaluation import metrics, permutation_groups
 from .models import ROOT, FINAL, CFG, load_bundle, predict_shared
 from .robustness import indicators, paired_inputs
+from .uts_reference import bersihkan, load_reference
 from .visualization import original_figure, stress_figure
 
 OUT = ROOT / "results"
@@ -86,7 +87,7 @@ def paired_metrics(y, before, after, changed):
 def duels(y, decisions):
     """Bandingkan kesalahan berpasangan di SMS yang sama, per lawan LightGBM."""
     good = decisions["LightGBM"] == y
-    for other in ["LinearSVC", "ComplementNB"]:
+    for other in ["LinearSVC", "LogisticRegression"]:
         right = decisions[other] == y
         yield dict(other=other, only_lgbm_correct=(good & ~right).sum(),
                    only_other_correct=(~good & right).sum(), both_wrong=(~good & ~right).sum(),
@@ -100,6 +101,13 @@ def stress_test(test, info):
     original = {k: clean[clean.config == k].reset_index(drop=True) for k in bundles}
     y = test.label.to_numpy()
     records, pairs, parts, inputs = [], [], [], []
+    # Satu rangkaian masukan untuk semua model. Artefak lama tidak ikut seleksi UAS.
+    archive = load_reference()
+    before_uts = archive.predict(test.teks.map(bersihkan))
+    base = test[["id_baris", "label"]].assign(prediksi=before_uts)
+    base.to_csv(EVAL / "uts_original_predictions.csv", index=False)
+    pd.DataFrame([metrics(y, before_uts)]).to_csv(EVAL / "uts_original_metrics.csv", index=False)
+    history, history_pred = [], []
     for seed in STRESS["seeds"]:
         variants = paired_inputs(test, seed, STRESS)
         changed = variants.words_changed.gt(0).to_numpy()
@@ -111,6 +119,11 @@ def stress_test(test, info):
                                changed_spam=(changed & (y == 1)).sum(),
                                words=variants.words_changed.sum(),
                                sha256=hashlib.sha256(content).hexdigest()))
+            after_uts = archive.predict(messages.map(bersihkan))
+            history.append(dict(seed=seed, condition=condition, sha256=inputs[-1]["sha256"],
+                                **paired_metrics(y, before_uts, after_uts, changed)))
+            history_pred.append(test[["id_baris", "label"]].assign(
+                seed=seed, condition=condition, prediksi=after_uts))
             for config, bundle in bundles.items():
                 key = dict(config=config, seed=seed, condition=condition)
                 # Satu artefak fitur per konfigurasi, satu input untuk tiga model.
@@ -124,6 +137,13 @@ def stress_test(test, info):
                 pairs.extend(dict(**key, **duel) for duel in duels(y, decisions))
 
     pd.DataFrame(inputs).to_csv(EVAL / "stress_inputs.csv", index=False)
+    pd.DataFrame(history).to_csv(EVAL / "uts_stress_by_seed.csv", index=False)
+    pd.concat(history_pred, ignore_index=True).to_csv(EVAL / "uts_stress_predictions.csv", index=False)
+    demo = pd.read_csv(ROOT / "experiments/baseline/uts_examples.csv")
+    demo = demo.rename(columns={"prediksi": "SVM_UTS", "skor": "skor_UTS"})
+    for name, pred in predict_shared(bundles[info["config"]], demo.Pesan.map(bersihkan)).items():
+        demo[name] = np.where(pred, "Spam", "Ham")
+    demo.to_csv(EVAL / "examples.csv", index=False)
     pd.concat(parts, ignore_index=True).to_csv(EVAL / "stress_predictions.csv", index=False)
     pd.DataFrame(pairs).to_csv(EVAL / "paired_comparison.csv", index=False)
     scores = pd.DataFrame(records)

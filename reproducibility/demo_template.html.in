@@ -20,14 +20,29 @@ button{color:inherit;font:inherit;border:none;border-bottom:1px dashed currentCo
 .row b{text-align:right}.track{background:#edf2f1;border-radius:3px}.bar{height:15px;border-radius:3px;background:#00796c}.fp .bar{background:#b34e35}
 #calc{background:#12344c;color:white;padding:18px;border-radius:10px}#calc p{color:#ecf5f3;margin:4px 0}#calc h2{color:#adede0}
 .note{font-size:14px;margin:12px 0 0}footer{font-size:13px;color:#455e6a;margin-top:18px}
-@media(max-width:760px){.flex{grid-template-columns:1fr}main{padding:18px 12px}section{padding:14px}.controls{gap:10px}}
+.row{grid-template-columns:140px minmax(30px,1fr) 49px}
+summary{cursor:pointer;color:#065c54;font-weight:700}
+#demo td:first-child{white-space:normal;min-width:225px}
+#demo td{font-size:14px}
+.intro{padding:14px 0;border-bottom:1px solid #d7e1df}
+@media(max-width:760px){.flex{grid-template-columns:1fr}main{padding:18px 12px}section{padding:14px}.controls{gap:10px}.row{font-size:12px;grid-template-columns:118px minmax(20px,1fr) 40px;gap:4px}}
 </style>
 </head>
 <body>
 <main>
-<header><small>IF2116 &nbsp; / &nbsp; Kelompok A15 &nbsp; / &nbsp; Hasil notebook 09</small>
+<header><small>IF2116 &nbsp; / &nbsp; Kelompok A15 &nbsp; / &nbsp; Milestone 2 &nbsp; / &nbsp; Notebook 01 dan 09</small>
 <h1>Seberapa tahan penyaring spam SMS?</h1>
-<p id="choice"></p></header>
+<p id="opening"></p></header>
+<section>
+<h2>UTS · Satu promosi, dua ejaan</h2>
+<div id="pair"></div>
+<p class="note">Skor positif berarti spam. Contoh buatan ini menunjukkan perubahan keputusan. Ketujuh pesan tidak memiliki label acuan.</p>
+<details><summary>Lihat semua contoh dan keputusan ketiga model UAS</summary>
+<div class="scroll"><table id="demo"><thead><tr><th>SMS</th><th>SVM UTS</th><th>SVM UAS</th><th>Regresi logistik</th><th>LightGBM</th></tr></thead><tbody id="examples"></tbody></table></div>
+<p class="note" id="demoFeatures"></p></details>
+</section>
+<h2>UAS · Tiga kandidat dengan fitur yang sama</h2>
+<p id="choice"></p>
 <div class="controls">
 <label>Kondisi SMS<select id="mode">
 <optgroup label="SMS asli"><option value="original">Seluruh SMS asli</option><option value="indikasi">Ada indikasi ejaan</option><option value="tanpa_indikasi">Tanpa indikasi ejaan</option></optgroup>
@@ -40,6 +55,7 @@ button{color:inherit;font:inherit;border:none;border-bottom:1px dashed currentCo
 <h2 id="head"></h2>
 <div class="scroll"><table><thead><tr><th>Model</th><th>Akurasi</th><th>Macro-F1</th><th>Recall spam</th><th>FN</th><th>FP</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="note" id="note"></p>
+<p class="note" id="historic"></p>
 </section>
 <section>
 <h2>Gambar 1 · Jumlah kesalahan per kondisi</h2>
@@ -55,6 +71,23 @@ const el=id=>document.getElementById(id);
 let active=data.info.model;
 const fmt=(x,k=0)=>Number(x).toLocaleString('id-ID',{minimumFractionDigits:k,maximumFractionDigits:k});
 const pct=x=>fmt(x*100,2)+'%';
+const val=data.uts_validation_metrics[0];
+el('opening').textContent='Linear SVM mencapai akurasi '+pct(val.accuracy)+' pada '+fmt(val.n)+' SMS validasi SuperSMS. Apa yang terjadi kalau huruf diganti angka?';
+for(const row of data.examples.slice(2,4)){
+ const b=document.createElement('div'); b.className='intro';
+ const msg=document.createElement('div'); msg.textContent=row.Pesan;
+ const result=document.createElement('strong');
+ result.textContent='SVM UTS → '+row.SVM_UTS+' ('+fmt(row.skor_UTS,3)+')';
+ b.append(msg,result); el('pair').appendChild(b);
+}
+for(const row of data.examples){
+ const tr=document.createElement('tr');
+ for(const field of ['Pesan','SVM_UTS','LinearSVC','LogisticRegression','LightGBM']){
+  const td=document.createElement('td'); td.textContent=row[field]; tr.appendChild(td);
+ }
+ el('examples').appendChild(tr);
+}
+el('demoFeatures').textContent='SVM UTS memakai berkas asli dengan C = 1. Contoh UAS selalu memakai '+data.info.config+' dengan parameter terpilih.';
 el('feature').value=data.info.config;
 el('choice').textContent='Model final dari validasi asli adalah '+active+' dengan '+data.info.config+'. Mengubah tampilan hanya membandingkan hasil yang sudah dihitung.';
 function draw(){
@@ -65,6 +98,9 @@ function draw(){
  let source=sub?data.natural_subsets:sim?(avg?data.stress_mean:data.stress_by_seed):data.original_metrics;
  const list=source.filter(r=>sub?r.subset===mode:r.config===conf&&(!sim||r.condition===mode&&(avg||r.seed===seed)));
  const digits=avg?1:0,n=x=>fmt(x,digits),one=list.find(r=>r.model===active);
+ const old=sim?data.uts_stress_by_seed.filter(r=>r.condition===mode&&(avg||r.seed===seed)):data.uts_original_metrics;
+ const historicalAcc=old.reduce((acc,r)=>acc+Number(r.accuracy),0)/old.length;
+ el('historic').textContent=sub?'':'Acuan terpisah pada masukan yang sama · SVM asli UTS '+pct(historicalAcc)+'. Kosakata dan data latih berbeda. Acuan ini tidak masuk seleksi UAS.';
  el('head').textContent='Tabel 1 · '+fmt(one.n)+' SMS  /  '+fmt(+one.tp + +one.fn)+' spam  /  '+fmt(+one.tn + +one.fp)+' ham';
  el('rows').innerHTML=list.map(r=>'<tr class="'+(r===one?'active':'')+'"><td><button type="button" data-model="'+r.model+'">'+r.model+'</button></td><td>'+pct(r.accuracy)+'</td><td>'+fmt(r.macro_f1,5)+'</td><td>'+pct(r.recall_spam)+'</td><td>'+n(r.fn)+'</td><td>'+n(r.fp)+'</td></tr>').join('');
  el('rows').querySelectorAll('button').forEach(b=>b.onclick=()=>{active=b.dataset.model;draw()});

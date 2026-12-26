@@ -1,10 +1,10 @@
 model,trial,params,macro_f1
-ComplementNB,2,"{""alpha"": 0.01}",0.9766520711976142
-ComplementNB,1,"{""alpha"": 0.1}",0.9760583253968181
-ComplementNB,0,"{""alpha"": 1.0}",0.9748073611279514
 LightGBM,0,"{""num_leaves"": 31}",0.9913283146177205
 LightGBM,2,"{""num_leaves"": 63}",0.9910982748095991
 LightGBM,1,"{""num_leaves"": 15}",0.9898066000588915
 LinearSVC,1,"{""C"": 0.25}",0.990598653276391
 LinearSVC,0,"{""C"": 1.0}",0.9901676903866018
 LinearSVC,2,"{""C"": 4.0}",0.9895787463714384
+LogisticRegression,2,"{""C"": 4.0}",0.9898942389548587
+LogisticRegression,0,"{""C"": 1.0}",0.9890257530938357
+LogisticRegression,1,"{""C"": 0.25}",0.9865354512225976

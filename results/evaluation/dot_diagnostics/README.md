@@ -4,7 +4,7 @@
 
 > Titik memecah sebagian kata yang dipakai model. Sebelum kami menambah sepuluh ciri gaya tulisan, SVM masih lebih akurat. Setelah penambahan itu, kesalahan LightGBM turun dari rata-rata 125,3 menjadi 80 per pengulangan. Kesalahan SVM turun dari 107 menjadi 101. Tujuh ciri gaya sama sekali tidak berubah saat titik masuk. Kami juga mengembalikan hanya fitur kata pada model yang sudah dilatih. Selisih kegagalan baru antara SVM dan LightGBM menyusut dari 82 menjadi 5 kejadian. Jadi, keunggulan ini terkait dengan bagaimana kedua model memakai fitur yang tersedia saat kata terpecah.
 
-[Notebook 09, Tabel 16–19](../../../notebooks/09_final_model_evaluation.ipynb) · [Kode diagnosis](../../../src/dot_diagnostics.py) · [Laporan, halaman 9–12](../../../reports/final_report/Laporan_UAS_IF2116_A15.pdf)
+[Notebook 09, Tabel 16–19](../../../notebooks/09_final_model_evaluation.ipynb) · [Kode diagnosis](../../../src/dot_diagnostics.py)
 
 ## 1. Apa sebenarnya yang dimenangkan LightGBM?
 

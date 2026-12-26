@@ -4,7 +4,7 @@
 | --- | --- |
 | [raw](raw/) | Super SMS Dataset dan pembagian awal yang dipakai UTS. Dua CSV ini diperiksa dengan SHA-256. |
 | [processed](processed/) | Satu manifest final dan tiga daftar ID yang dikeluarkan. Seluruhnya dibuat ulang oleh notebook 01. |
-| [external](external/) | Catatan penggunaan data eksternal. Semua kandidat dilatih dari sumber yang sama. |
+| [external](external/) | Model SVM asli UTS, parameter, ID bagian data, prediksi validasi dan tujuh contoh manual untuk verifikasi. |
 
 `id_baris` adalah posisi data mulai dari nol sebelum pembersihan. Label 0 adalah ham dan 1 spam. ID tidak dinomori ulang. Gunakan `keep_default_na=False` saat membaca teks dan kunci pola.
 

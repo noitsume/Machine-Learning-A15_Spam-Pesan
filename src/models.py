@@ -9,7 +9,7 @@ import pandas as pd
 from lightgbm import LGBMClassifier
 from sklearn.metrics import f1_score
 from sklearn.model_selection import ParameterGrid
-from sklearn.naive_bayes import ComplementNB
+from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
 
@@ -26,8 +26,8 @@ FROZEN = ROOT / "experiments/model_comparison"
 def classifier(name, params):
     if name == "LinearSVC":
         return LinearSVC(dual="auto", max_iter=5000, random_state=CFG["seed"], **params)
-    if name == "ComplementNB":
-        return ComplementNB(**params)
+    if name == "LogisticRegression":
+        return LogisticRegression(solver="lbfgs", max_iter=1000, random_state=CFG["seed"], **params)
     if name == "LightGBM":
         return LGBMClassifier(**CFG["lightgbm_fixed"], random_state=CFG["seed"], **params)
     raise ValueError(name)
@@ -94,6 +94,7 @@ def grid_search(train, config):
     folds = get_cv_folds(train, CFG["folds"], CFG["seed"])
     rows = []
     held_out = np.zeros(len(train), dtype=int)
+    predictions = {}
     for fold, (i, j) in enumerate(folds, 1):
         fit, check = train.iloc[i], train.iloc[j]
         print("Fold", fold, "latih", len(i), "periksa", len(j), flush=True)
@@ -106,6 +107,10 @@ def grid_search(train, config):
             for index, params in enumerate(ParameterGrid(grid)):
                 clf = classifier(name, params).fit(X, fit.label)
                 pred = clf.predict(X_check)
+                column = f"{name}_{index}"
+                if column not in predictions:
+                    predictions[column] = np.full(len(train), -1, dtype=np.int8)
+                predictions[column][j] = pred
                 rows.append(dict(model=name, config=config, trial=index, params=json.dumps(params),
                                  fold=fold, n_fit=len(i), n_check=len(j),
                                  macro_f1=f1_score(check.label, pred, average="macro")))
@@ -115,4 +120,6 @@ def grid_search(train, config):
     summary = scores.groupby(["model", "trial", "params"], as_index=False).macro_f1.mean()
     summary = summary.sort_values(["model", "macro_f1", "trial"], ascending=[True, False, True])
     best = {r.model: json.loads(r.params) for r in summary.drop_duplicates("model").itertuples()}
-    return scores, summary, best, train[["id_baris"]].assign(fold=held_out)
+    assert all(np.isin(v, [0, 1]).all() for v in predictions.values())
+    trace = train[["id_baris", "label"]].assign(fold=held_out, **predictions)
+    return scores, summary, best, trace

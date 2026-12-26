@@ -2,7 +2,7 @@
 
 ## Demo saat presentasi
 
-Unduh [demo.html](../reports/final_report/demo.html) lalu buka di browser. Berkas dapat digunakan offline tanpa server atau instalasi. Pilih nama model pada tabel untuk melihat perhitungan. Kondisi asli dengan atau tanpa indikasi ejaan hanya tersedia pada fitur utama. Untuk gangguan sintetis, pilih F0/F1/F2 dan satu seed atau rata-rata tiga pengulangan.
+Unduh [demo.html](../results/demo.html) lalu buka di browser. Berkas dapat digunakan offline tanpa server atau instalasi. Bagian awal menampilkan dua ejaan promosi yang dipakai pada UTS. Buka rincian untuk melihat seluruh tujuh contoh. Pilih nama model UAS pada tabel untuk melihat perhitungan. Kondisi asli dengan atau tanpa indikasi ejaan hanya tersedia pada fitur utama. Untuk gangguan sintetis, pilih F0/F1/F2 dan satu seed atau rata-rata tiga pengulangan.
 
 ## Lingkungan eksperimen
 
@@ -32,7 +32,7 @@ Demo menghitung dari prediksi CSV. `--id` memanggil kembali generator untuk ID t
 .\.venv\Scripts\python.exe reproducibility/run_all.py --verify
 ```
 
-Periksa cakupan seluruh ID mentah dan test, kebocoran, pemilihan fitur, parameter, pemenang, prediksi hasil pemuatan ulang ketiga kandidat pada test asli, rincian kesalahan dan metrik dari 108 kombinasi pendukung. Verifikasi membaca prediksi gangguan yang tersimpan. Untuk sisipan titik, pemeriksaan juga mencocokkan kelompok spam semula tertangkap, hitungan pemulihan, penjumlahan bobot SVM dan nilai daun LightGBM pada dua contoh. Untuk menjalankan kembali inferensi sintetis dari model, gunakan notebook 09 setelah 01–08 atau jalankan semua tahap.
+Periksa model UTS asli, kecocokan setiap prediksi validasi, masukan bersama untuk 12 uji UTS, skor 27 pelatihan CV dari prediksi per ID, cakupan seluruh ID mentah dan test, kebocoran, pemilihan fitur, parameter, pemenang, prediksi hasil pemuatan ulang ketiga kandidat pada test asli, rincian kesalahan dan metrik dari 108 kombinasi pendukung. Verifikasi membaca prediksi gangguan yang tersimpan. Untuk sisipan titik, pemeriksaan juga mencocokkan kelompok spam semula tertangkap, hitungan pemulihan, penjumlahan bobot SVM dan nilai daun LightGBM pada dua contoh. Untuk menjalankan kembali inferensi sintetis dari model, gunakan notebook 09 setelah 01–08 atau jalankan semua tahap.
 
 ## Eksekusi lengkap
 
@@ -44,15 +44,15 @@ Perintah ini menjalankan notebook 01–09, memeriksa hasil dan memperbarui demo.
 
 | Tahap | Hasil yang dapat diperiksa |
 | --- | --- |
-| 01–03 | [Audit pembersihan, EDA dan pembagian](../results/tables/) |
+| 01–03 | [Validasi dan contoh UTS](../experiments/baseline/uts_examples.csv), [audit pembersihan, EDA dan pembagian](../results/tables/) |
 | 04–05 | [Prediksi tiga kandidat F0](../experiments/baseline/f0_predictions.csv) |
 | 06 | [F0–F2 dan pemilihan fitur bersama](../experiments/feature_experiments/) |
-| 07 | [Skor per fold, ID dan parameter](../experiments/hyperparameter_tuning/) |
+| 07 | [Skor tiap fold](../experiments/hyperparameter_tuning/fold_metrics.csv), [prediksi per ID](../experiments/hyperparameter_tuning/fold_ids.csv) dan [grid](../experiments/hyperparameter_tuning/grid.csv) |
 | 08 | [Peringkat dan kontrol beku](../experiments/model_comparison/) serta [keputusan akhir](../models/model_config.json) |
-| 09 | [Hasil asli dan sintetis](../results/evaluation/), [daftar salah](../results/error_analysis/), [pengacakan fitur](../results/tables/permutation.csv) dan [diagnosis titik](../results/evaluation/dot_diagnostics/README.md) |
+| 09 | [Akurasi UTS dan UAS](../results/tables/uts_uas_accuracy_pct.csv), [hasil asli dan sintetis](../results/evaluation/), [daftar salah](../results/error_analysis/), [pengacakan fitur](../results/tables/permutation.csv) dan [diagnosis titik](../results/evaluation/dot_diagnostics/README.md) |
 
 ## Mengulang hanya evaluasi dan diagnosis
 
-Jika data olahan dan tiga berkas kontrol dari tahap 08 masih tersedia, buka [notebook 09](../notebooks/09_final_model_evaluation.ipynb) di lingkungan proyek dan jalankan seluruh sel berurutan. Tahap ini tidak melatih model. Bagian akhir notebook menghasilkan [sepuluh CSV](../results/evaluation/dot_diagnostics/) termasuk delapan kombinasi blok, skor dua contoh dan uji pemulihan fitur. Hitungan pada Tabel 16 bagian kedua menjumlahkan tiga pengulangan seperti Tabel 11 di laporan. Gunakan `--verify` setelahnya. PDF adalah laporan hasil yang dibekukan saat penyusunan dan tidak berubah saat notebook dijalankan.
+Jika data olahan, arsip dan contoh dari tahap 01 serta tiga berkas kontrol dari tahap 08 masih tersedia, buka [notebook 09](../notebooks/09_final_model_evaluation.ipynb) di lingkungan proyek dan jalankan seluruh sel berurutan. Tahap ini tidak melatih model. Bagian akhir notebook menghasilkan [sepuluh CSV](../results/evaluation/dot_diagnostics/) termasuk delapan kombinasi blok, skor dua contoh dan uji pemulihan fitur. Hitungan pada Tabel 16 bagian kedua menjumlahkan tiga pengulangan. Gunakan `--verify` setelahnya. Ekspor demo ke `results/demo.html` tetap membiarkan folder laporan kosong.
 
 Sumber dan pembagian data memiliki checksum. Simpan CSV tanpa mengubah enkode atau akhir baris. Gunakan hanya model joblib tepercaya. Tiga berkas kontrol masing-masing memuat transformasi fitur dan tiga algoritma untuk membandingkan F0–F2 pada parameter tetap. Model final siap pakai terpisah di `models/final_model/final_model.joblib`.

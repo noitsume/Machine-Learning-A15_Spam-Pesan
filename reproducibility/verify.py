@@ -1,4 +1,5 @@
 """Periksa angka tersimpan tanpa memilih ulang model menggunakan test."""
+import hashlib
 import json
 import joblib
 import numpy as np
@@ -9,7 +10,8 @@ from src.data_preprocessing import load_processed_splits, verify_sha256
 from src.feature_engineering import normalisasi_leetspeak_terjaga as normalize
 from src.feature_selection import rank_features, rank_models
 from src.models import ROOT, FINAL, CFG, load_bundle, predict_shared
-from src.robustness import indicators
+from src.robustness import indicators, paired_inputs
+from src.uts_reference import SRC, bersihkan, check_splits, load_reference
 from src.experiment import paired_metrics
 
 EXP = ROOT / "experiments"
@@ -34,6 +36,73 @@ def check_counts(y, pred, record):
 def check_identity(frame, expected):
     np.testing.assert_array_equal(frame[["id_baris","label"]], expected[["id_baris","label"]])
     assert frame.id_baris.is_unique
+
+
+def check_archive(train, val, test, stress, config):
+    """Audit arsip UTS tanpa melatih atau menulis ulang satu berkas pun."""
+    check_splits(train, val, test)
+    pipe = load_reference()
+    folder = EXP / "baseline"
+    ref = pd.read_csv(SRC / "validasi.csv")
+    saved = pd.read_csv(folder / "uts_validation_predictions.csv")
+    check_identity(saved, val)
+    pd.testing.assert_frame_equal(saved[ref.columns], ref)
+    np.testing.assert_array_equal(saved.prediksi, ref.prediksi_uts)
+    np.testing.assert_array_equal(saved.prediksi, pipe.predict(val.teks.map(bersihkan)))
+    check_counts(val.label.to_numpy(), saved.prediksi.to_numpy(),
+                 pd.read_csv(folder / "uts_validation_metrics.csv").iloc[0])
+    examples = pd.read_csv(SRC / "prediksi_input_sendiri.csv")
+    demo = pd.read_csv(EVAL / "examples.csv")
+    assert demo.Pesan.equals(examples.Pesan) and demo.SVM_UTS.equals(examples.Prediksi)
+    np.testing.assert_allclose(demo.skor_UTS, examples["Skor SVM"], atol=1e-10, rtol=0)
+    np.testing.assert_allclose(demo.skor_UTS, pipe.decision_function(demo.Pesan.map(bersihkan)),
+                               atol=1e-10, rtol=0)
+    raw = pd.read_csv(EVAL / "uts_original_predictions.csv")
+    check_identity(raw, test)
+    y, before = test.label.to_numpy(), raw.prediksi.to_numpy()
+    np.testing.assert_array_equal(before, pipe.predict(test.teks.map(bersihkan)))
+    base = pd.read_csv(EVAL / "uts_original_metrics.csv").iloc[0]
+    check_counts(y, before, base)
+    natural = pd.read_csv(EVAL / "uts_uas_natural.csv")
+    flags = pd.read_csv(EVAL / "original_flags.csv")
+    pd.testing.assert_frame_equal(natural.iloc[2:].reset_index(drop=True),
+                                  pd.read_csv(EVAL / "natural_subsets.csv"))
+    assert list(natural.subset[:2]) == ["indikasi", "tanpa_indikasi"]
+    for r in natural.iloc[:2].itertuples():
+        mask = flags.flag.to_numpy() == (r.subset == "indikasi")
+        check_counts(y[mask], before[mask], r)
+    inputs = pd.read_csv(EVAL / "stress_inputs.csv").set_index(["seed", "condition"])
+    archive = pd.read_csv(EVAL / "uts_stress_by_seed.csv").set_index(["seed", "condition"])
+    stored = pd.read_csv(EVAL / "uts_stress_predictions.csv")
+    params = CFG["stress"]
+    assert len(archive) == len(inputs) == len(params["seeds"]) * len(params["conditions"])
+    assert archive.index.is_unique and inputs.index.is_unique
+    assert len(stored) == len(test) * len(archive)
+    for seed in params["seeds"]:
+        texts = paired_inputs(test, seed, params)
+        for cond in params["conditions"]:
+            r = archive.loc[seed, cond]
+            content = texts[cond].to_csv(index=False, header=False, lineterminator="\n").encode()
+            assert r.sha256 == inputs.loc[(seed, cond), "sha256"] == hashlib.sha256(content).hexdigest()
+            part = stored[(stored.seed == seed) & (stored.condition == cond)]
+            check_identity(part, test)
+            pred = part.prediksi.to_numpy()
+            check_counts(y, pred, r)
+            stats = paired_metrics(y, before, pred, texts.words_changed.gt(0).to_numpy())
+            np.testing.assert_allclose(r[list(stats)].to_numpy(dtype=float), list(stats.values()),
+                                       rtol=0, atol=1e-12)
+    table = pd.read_csv(OUT / "tables/uts_uas_accuracy_pct.csv", index_col=0)
+    assert list(table.index) == ["asli", *params["conditions"]]
+    assert list(table.columns) == ["SVM UTS (arsip)", *NAMES]
+    original = pd.read_csv(EVAL / "original_metrics.csv").query("config == @config").set_index("model")
+    clean = [base.accuracy, *original.loc[NAMES, "accuracy"]]
+    np.testing.assert_allclose(table.loc["asli"], np.array(clean)*100, atol=1e-10, rtol=0)
+    old = archive.groupby(level="condition").accuracy.mean()
+    new = stress[stress.config == config].groupby(["condition", "model"]).accuracy.mean().unstack()
+    for cond in params["conditions"]:
+        acc = [old.loc[cond], *new.loc[cond, NAMES]]
+        np.testing.assert_allclose(table.loc[cond], np.array(acc)*100, atol=1e-10, rtol=0)
+    print("SVM UTS asli, validasi, contoh manual, test dan 12 set masukan bersama cocok.")
 
 
 def check_dots(raw, stress):
@@ -127,7 +196,7 @@ def audit():
     assert sorted(ids)==list(range(67010))
     print("Semua ID mentah terlacak. Tidak ada irisan pola atau teks hasil normalisasi.")
 
-    assert set(NAMES)=={"LinearSVC","ComplementNB","LightGBM"}
+    assert set(NAMES)=={"LinearSVC","LogisticRegression","LightGBM"}
     feats = EXP / "feature_experiments"
     ab = pd.read_csv(feats / "ablation.csv")
     all_pred = pd.read_csv(feats / "predictions.csv")
@@ -139,12 +208,22 @@ def audit():
     best = json.loads((tuning/"best.json").read_text())
     assert rank_features(ab).iloc[0].config==best["config"]
     folds = pd.read_csv(tuning/"fold_ids.csv")
-    assert folds.id_baris.equals(train.id_baris)
+    check_identity(folds, train)
     assert folds.groupby(train.kelompok).fold.nunique().max()==1
     cv = pd.read_csv(tuning/"fold_scores.csv")
     assert len(cv)==27 and set(cv.model)==set(NAMES)
     assert cv.groupby(["model","trial"]).fold.nunique().eq(3).all()
     assert cv.n_fit.add(cv.n_check).eq(len(train)).all()
+    details = pd.read_csv(tuning / "fold_metrics.csv")
+    assert len(details) == len(cv)
+    for idx, r in enumerate(cv.itertuples()):
+        subset = folds[folds.fold == r.fold]
+        assert len(subset) == r.n_check
+        predicted = subset[f"{r.model}_{r.trial}"].to_numpy()
+        record = details.iloc[idx]
+        assert (record.model, record.params, record.fold) == (r.model, r.params, r.fold)
+        check_counts(subset.label.to_numpy(), predicted, record)
+        assert abs(record.macro_f1 - r.macro_f1) < 1e-12
     means=cv.groupby(["model","trial","params"],as_index=False).macro_f1.mean()
     means=means.sort_values(["model","macro_f1","trial"],ascending=[True,False,True])
     pd.testing.assert_frame_equal(means.reset_index(drop=True),pd.read_csv(tuning/"grid.csv"))
@@ -182,8 +261,11 @@ def audit():
                 assert clf.get_params()[attr]==value
         if k==config:
             repeated=predict_shared(bundle,test.teks)
+            demo = pd.read_csv(EVAL / "examples.csv")
+            example_pred = predict_shared(bundle, demo.Pesan.map(bersihkan))
             for name in NAMES:
                 np.testing.assert_array_equal(repeated[name],clean[k][name])
+                np.testing.assert_array_equal(np.where(example_pred[name], "Spam", "Ham"), demo[name])
     for r in scores.itertuples():
         check_counts(y,clean[r.config][r.model],r)
     verify_sha256(FINAL,info["sha256"])
@@ -222,4 +304,5 @@ def audit():
     stored=pd.read_csv(EVAL/"stress_mean.csv").set_index(indexes).sort_index()
     pd.testing.assert_frame_equal(summary,stored[summary.columns],check_dtype=False,atol=1e-12,rtol=1e-12)
     print("Seluruh hitungan asli dan 108 hasil stress test cocok dengan prediksi per ID.")
+    check_archive(train, val, test, per_seed, config)
     check_dots(raw, stress)
